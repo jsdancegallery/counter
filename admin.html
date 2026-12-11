@@ -886,7 +886,7 @@ $('#meBtn').onclick = function () {
 };
 (function init() {
   $('#lAcc').value = store.get('jsdg_acc') || '';
-  if (!IS_GAS) { $('#demoNote').classList.remove('hide'); store.set('jsdg_token', null); }
+  if (!IS_GAS && !API_URL) { $('#demoNote').classList.remove('hide'); store.set('jsdg_token', null); }
   var t = store.get('jsdg_token');
   if (t) { S.token = t; start().catch(function () { logout(); }); }
 })();
