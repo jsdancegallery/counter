@@ -415,7 +415,7 @@ function gridHtml(dayList) {
   html += '</div>';
   rooms.forEach(function (room) {
     html += '<div class="gcol" data-room="' + esc(room['場地']) + '" style="height:' + H + 'px">';
-    dayList.filter(function (r) { return r['場地'] === room['場地']; }).forEach(function (r) {
+    dayList.filter(function (r) { return r['場地'] === room['場地'] || r['場地'] === '全館'; }).forEach(function (r) {
       var s = Math.max(mins(r['開始']), h0), e = Math.min(mins(r['結束']), h1), c = room['顏色'] || '#888';
       html += '<button class="blk" data-rid="' + r.ID + '" style="top:' + ((s - h0) / 60 * HH + 1) + 'px;height:' + ((e - s) / 60 * HH - 2) + 'px;border-color:' + c + ';background:linear-gradient(' + c + '26,' + c + '26),#fffdf9">' +
         '<b>' + esc(r['租借人'] || r['類型']) + '</b><span class="tm">' + r['開始'] + '–' + r['結束'] + '</span><br>' +
