@@ -144,7 +144,7 @@ const wk=s=>'日一二三四五六'[new Date(s+'T00:00').getDay()];
 const md=s=>(+s.slice(5,7))+'/'+(+s.slice(8,10));
 function free(C,h,N){if(!(N>0))return 0;const c=N+1,e=C+h;let f=0;for(let n=Math.floor(C/c);n*c<e;n++){const a=n*c+N;f+=Math.max(0,Math.min(e,a+1)-Math.max(C,a))}return Math.round(f*100)/100}
 
-let TOKEN='',BOOT=null,view='book',DAY={},MON={},RECS={};
+let FLASH='',TOKEN='',BOOT=null,view='book',DAY={},MON={},RECS={};
 const EV={site:'',date:'',room:'全館',allDay:true,start:'09:00',end:'12:00',title:'',block:true,note:''};
 const CAL={site:'',month:'',day:'',open:'',confirm:false,msg:''},LOG={site:'',month:'',kind:'全部',q:''};
 const B={room:null,date:'',start:'14:00',dur:2,who:'',pay:'未付'};
@@ -272,6 +272,10 @@ function build(){
     $('#amt').oninput=e=>{E.amt=e.target.value.replace(/[^\d]/g,'');e.target.value=E.amt;draw()};
     $('#note').oninput=e=>E.note=e.target.value;
     $('#file').onchange=e=>{const fl=e.target.files[0];if(fl)shrink(fl)};
+  }
+  if(FLASH){
+    f.insertAdjacentHTML('afterbegin','<div class="msg" id="flash" style="margin-top:12px">✅ 已存進系統\n'+esc(FLASH.replace(/（[^）]*）/,''))+'</div>');
+    FLASH='';setTimeout(()=>{const x=$('#flash');if(x)x.remove()},8000);
   }
   draw();window.scrollTo(0,0);
 }
@@ -443,11 +447,10 @@ async function submit(){
     if(view==='expense'){E.item='';E.amt='';E.note='';E.photo=null;E.prev=''}
     if(view==='event'){EV.title='';EV.note='';CAL.day=EV.date;CAL.month=EV.date.slice(0,7);CAL.site=EV.site}
     const back=view==='event'?'cal':view;
-    screen('<div class="bar"><b>JS 櫃台小幫手</b></div><div class="done"><div class="ok">✅ 已存進系統</div><pre>'+esc(r.text)+'</pre>'+
-      '<div style="color:var(--ink2);font-size:14px">同一則內容已推播到你的 LINE。</div>'+
-      '<button class="again" type="button" id="next">繼續記下一筆</button><button class="again" type="button" id="close" style="border-color:var(--line);color:var(--ink2)">關閉</button></div>');
-    $('#next').onclick=async()=>{location.hash='#'+back;await reboot()};
-    $('#close').onclick=()=>{try{liff.closeWindow()}catch(e){history.back()}};
+    /* 完成後直接回到原本的分頁，最上方顯示綠色的完成訊息 */
+    if(back==='cal')CAL.msg='✅ 已記錄\n'+r.text.replace(/（[^）]*）/,'');else FLASH=r.text;
+    if(location.hash!=='#'+back)history.replaceState(null,'','#'+back);
+    view=back;await reboot();
   }catch(e){err.textContent=e.message;draw();go.textContent=view==='book'?'送出預約':view==='income'?'記錄收入':'記錄支出'}
 }
 
