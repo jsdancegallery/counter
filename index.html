@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JS 櫃台小幫手</title>
+<style>
+/*
+VOICE: 櫃台的工具，安靜、好按、一眼看懂
+IDEA: LINE 裡跳出的一張預約單，像便利商店的取貨單一樣一頁填完
+PICTURE: 表單本身就是畫面；底部即時摘要卡＋送出後的 LINE 群組畫面
+COLOUR/TYPE: LINE 綠 #06C755 為唯一重點色，白底黑字；系統字體 Noto Sans TC
+LAYOUT: 單欄，最大寬 460px，按鈕 44px 以上
+*/
+:root{color-scheme:light dark;
+ --bg:light-dark(#f2f3f5,#111214);--card:light-dark(#fff,#1c1d20);--ink:light-dark(#1d1f22,#eceef1);--ink2:light-dark(#6b7078,#a0a5ad);
+ --line:light-dark(#e3e5e9,#2d2f34);--g:#06C755;--gd:light-dark(#05a548,#3ddc84);--gbg:light-dark(#e6f9ee,#12301f);
+ --bad:light-dark(#d93b3b,#ff7a7a);--badbg:light-dark(#fdecec,#3a1c1c);--chat:light-dark(#8cabd9,#2a3446)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+.wrap{max-width:460px;margin:0 auto;min-height:100vh;background:var(--card);display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);z-index:5}
+.bar b{flex:1;font-size:17px}
+.bar .x{width:36px;height:36px;border-radius:50%;border:0;background:var(--bg);font-size:18px;color:var(--ink2)}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:61px;z-index:4}
+.tabs a{display:flex;align-items:center;justify-content:center;height:42px;border-radius:10px;font-weight:700;font-size:15px;color:var(--ink2);text-decoration:none}
+.tabs a.on{background:var(--gbg);color:var(--gd)}
+.big{font-size:28px;font-weight:800;height:60px;text-align:right;font-variant-numeric:tabular-nums}
+.unp{border:1.5px solid var(--line);border-radius:12px;margin-top:8px;overflow:hidden}
+.unp .r{display:flex;align-items:center;gap:10px;padding:10px 12px}
+.unp .r div{flex:1;min-width:0}
+.unp .r b{display:block;font-size:15px}
+.unp .r small{color:var(--ink2);font-size:13px}
+.unp .r .m{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.unp .r button{height:36px;padding:0 14px;border-radius:9px;border:0;background:var(--g);color:#fff;font-weight:700}
+.unp .pay{padding:0 12px 12px;display:none}
+.unp.open .pay{display:block}
+.unp.open{border-color:var(--g)}
+.tog{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink2);margin-bottom:10px}
+.tog input{width:20px;height:20px;accent-color:var(--g)}
+.ph{display:flex;align-items:center;gap:10px}
+.ph img{width:60px;height:60px;border-radius:10px;object-fit:cover;border:1px solid var(--line)}
+.ph label{display:inline-flex;align-items:center;height:44px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);font-weight:600;font-size:15px}
+.load{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:40px 24px;text-align:center;color:var(--ink2)}
+.load b{color:var(--ink);font-size:18px}
+.uid{font:13px/1.4 ui-monospace,monospace;background:var(--bg);padding:10px;border-radius:10px;word-break:break-all;color:var(--ink)}
+.spin{width:34px;height:34px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--g);animation:sp 0.8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.done{flex:1;padding:24px 16px}
+.done .ok{font-size:20px;font-weight:800;margin-bottom:12px}
+.done pre{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.6;background:var(--gbg);border-radius:14px;padding:14px;margin:0 0 12px;color:var(--ink)}
+.demo{font-size:13px;color:var(--ink2);background:var(--bg);padding:8px 16px}
+form{padding:6px 16px 0;flex:1}
+.sec{padding:14px 0;border-bottom:1px solid var(--line)}
+.lbl{font-size:13px;font-weight:700;color:var(--ink2);margin-bottom:8px;display:flex;gap:8px;align-items:baseline}
+.lbl span{font-weight:400}
+.site{font-size:12px;color:var(--ink2);margin:6px 0 4px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-size:15px;font-weight:600;white-space:nowrap}
+.chip small{display:block;font-size:11.5px;font-weight:500;color:var(--ink2);margin-top:-3px}
+.chip.on{border-color:var(--g);background:var(--gbg);color:var(--gd)}
+.chip.on small{color:var(--gd)}
+.chip.tall{padding:6px 14px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:10px}
+.fld{display:block;width:100%;height:48px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;background:var(--card);font-size:16px}
+.fld:focus{outline:none;border-color:var(--g)}
+.warn{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--badbg);color:var(--bad);font-size:14px;font-weight:600}
+.sum{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+.sumline{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}
+.sumline .t{flex:1;font-size:14px;color:var(--ink2);line-height:1.4}
+.sumline .t b{color:var(--ink);font-size:15px}
+.amt{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.gift{display:block;font-size:13px;color:var(--gd);font-weight:700}
+.go{width:100%;height:52px;border:0;border-radius:14px;background:var(--g);color:#fff;font-size:17px;font-weight:700}
+.go:disabled{background:var(--line);color:var(--ink2)}
+.err{color:var(--bad);font-size:13px;margin-top:6px;min-height:0}
+/* 群組畫面 */
+.chat{flex:1;background:var(--chat);padding:16px 12px 24px;display:flex;flex-direction:column;gap:12px}
+.msg{display:flex;gap:8px;align-items:flex-end}
+.msg.me{justify-content:flex-end}
+.av{width:34px;height:34px;border-radius:50%;background:#fff;color:#555;font-size:13px;display:flex;align-items:center;justify-content:center;flex:none;font-weight:700}
+.bub{max-width:78%;background:#fff;color:#111;border-radius:18px;padding:9px 13px;font-size:15px;white-space:pre-line;line-height:1.5}
+.me .bub{background:#8de055}
+.bub u{color:#1a5fb4;text-decoration:underline}
+.who{font-size:12px;color:#f4f6fa;margin:0 0 3px 42px}
+.time{font-size:11px;color:#eef2f8}
+.note{background:var(--card);margin:0 0 0;padding:16px;border-top:1px solid var(--line);font-size:14px;color:var(--ink2)}
+.note b{color:var(--ink)}
+.again{margin-top:12px;width:100%;height:48px;border-radius:12px;border:1.5px solid var(--g);background:var(--card);color:var(--gd);font-weight:700;font-size:16px}
+@media (prefers-reduced-motion:no-preference){.chat .msg.new{animation:pop .35s ease-out}@keyframes pop{from{transform:translateY(10px);opacity:0}}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><div class="load"><div class="spin"></div>載入中…</div></div>
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script>
+{
+/* ===== 設定：換成你自己的 ===== */
+const LIFF_ID = '在這裡貼上 LIFF ID';
+const API_URL = '在這裡貼上 Apps Script 網頁應用程式網址（結尾是 /exec）';
+/* ============================= */
+
+const DURS=[1,1.5,2,2.5,3,4];
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mins=t=>{const p=t.split(':');return +p[0]*60+ +p[1]};
+const hm=m=>pad(Math.floor(m/60))+':'+pad(m%60);
+const money=n=>'$'+Math.round(n).toLocaleString('en-US');
+const wk=s=>'日一二三四五六'[new Date(s+'T00:00').getDay()];
+const md=s=>(+s.slice(5,7))+'/'+(+s.slice(8,10));
+function free(C,h,N){if(!(N>0))return 0;const c=N+1,e=C+h;let f=0;for(let n=Math.floor(C/c);n*c<e;n++){const a=n*c+N;f+=Math.max(0,Math.min(e,a+1)-Math.max(C,a))}return Math.round(f*100)/100}
+
+let TOKEN='',BOOT=null,view='book',DAY={};
+const B={room:null,date:'',start:'14:00',dur:2,who:'',pay:'未付'};
+const I={site:'',cat:'',amt:'',method:'',desc:'',payer:'',collect:null,cmethod:''};
+const E={site:'',cat:'',item:'',amt:'',method:'',photo:null,prev:'',note:''};
+
+async function api(fn,...args){
+  const r=await fetch(API_URL,{method:'POST',body:JSON.stringify({liff:1,token:TOKEN,fn,args})});
+  const j=await r.json();
+  if(!j.ok){const e=new Error(j.error);e.uid=j.uid;throw e}
+  return j.data;
+}
+function screen(html){$('#app').innerHTML=html}
+function fail(e){
+  if(e.uid){screen('<div class="bar"><b>JS 櫃台小幫手</b></div><div class="load"><b>還沒有授權</b>把下面這串 ID 貼到試算表「系統設定」的「LIFF允許名單」，再重新打開這一頁。<div class="uid" id="uid">'+esc(e.uid)+'</div><button class="again" type="button" id="cp">複製 ID</button></div>');
+    $('#cp').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(e.uid).then(()=>$('#cp').textContent='已複製',()=>{})};return}
+  screen('<div class="bar"><b>JS 櫃台小幫手</b></div><div class="load"><b>出了點問題</b>'+esc(e.message||e)+'<button class="again" type="button" onclick="location.reload()">重新整理</button></div>');
+}
+
+async function start(){
+  try{
+    await liff.init({liffId:LIFF_ID});
+    if(!liff.isLoggedIn()){liff.login({redirectUri:location.href});return}
+    TOKEN=liff.getAccessToken();
+    await reboot();
+  }catch(e){fail(e)}
+}
+async function reboot(){
+  screen('<div class="load"><div class="spin"></div>載入中…</div>');
+  BOOT=await api('boot');DAY={};
+  const S=BOOT.sites[0];
+  B.date=B.date||BOOT.today;
+  I.site=I.site||S;I.cat=I.cat||BOOT.incCats[0];I.method=I.method||BOOT.methods[0];I.cmethod=I.cmethod||BOOT.methods[0];
+  E.site=E.site||S;E.cat=E.cat||BOOT.expCats[0];E.method=E.method||BOOT.methods[0];
+  shell();route();
+}
+function shell(){
+  screen('<div class="bar"><b>JS 櫃台小幫手</b><span style="font-size:13px;color:var(--ink2)">'+esc(BOOT.me)+'</span></div>'+
+    '<nav class="tabs" id="tabs"><a href="#book">預約場地</a><a href="#income">收入</a><a href="#expense">支出</a></nav>'+
+    '<form id="f" novalidate></form><div class="sum"><div class="sumline"><div class="t" id="sumT"></div><div class="amt" id="sumA"></div></div>'+
+    '<button class="go" id="go" type="button">送出</button><div class="err" id="err"></div></div>');
+  $('#go').onclick=submit;
+}
+const addD=n=>{const d=new Date(BOOT.today+'T00:00');d.setDate(d.getDate()+n);return ymd(d)};
+function chips(el,items,cur,cb,render){
+  el.innerHTML=items.map((x,i)=>'<button type="button" class="chip'+(render?' tall':'')+(x===cur?' on':'')+'" data-i="'+i+'">'+(render?render(x):esc(x))+'</button>').join('');
+  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{cb(items[+b.dataset.i]);draw()});
+}
+const sec=(label,inner,last)=>'<div class="sec"'+(last?' style="border-bottom:0"':'')+'><div class="lbl">'+label+'</div>'+inner+'</div>';
+const payOpts=()=>['未付'].concat(BOOT.methods.map(m=>'已付・'+m)).concat(['月結']);
+
+function build(){
+  $('#err').textContent='';
+  document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+view));
+  const f=$('#f');
+  if(view==='book'){
+    f.innerHTML=sec('教室','<div id="rooms"></div>')+
+      sec('日期','<div class="chips" id="days"></div><div class="row2"><input class="fld" type="date" id="date" aria-label="日期"><input class="fld" type="time" id="start" step="1800" aria-label="開始時間"></div>')+
+      sec('租多久 <span id="endTxt"></span>','<div class="chips" id="durs"></div><div id="clash"></div>')+
+      sec('租借人 <span>點常客，或直接輸入</span>','<div class="chips" id="regs"></div><input class="fld" id="who" placeholder="新客人名字" autocomplete="off" style="margin-top:10px">')+
+      sec('付款','<div class="chips" id="pays"></div>',1);
+    $('#date').value=B.date;$('#date').min=BOOT.today;$('#start').value=B.start;
+    $('#date').onchange=e=>{if(e.target.value){B.date=e.target.value;draw()}};
+    $('#start').onchange=e=>{if(e.target.value){B.start=e.target.value;draw()}};
+    $('#who').oninput=e=>{B.who=e.target.value.trim();draw()};
+    $('#go').textContent='送出預約';
+  }
+  if(view==='income'){
+    f.innerHTML=sec('據點','<div class="chips" id="site"></div>')+
+      sec('未收租金 <span>點「收款」就完成，會自動記成收入</span>','<div id="unpaid"></div>')+
+      sec('其他收入','<div class="chips" id="cats"></div><input class="fld big" id="amt" inputmode="numeric" placeholder="$0" style="margin-top:12px"><div class="chips" id="meth" style="margin-top:10px"></div>'+
+        '<div class="row2"><input class="fld" id="desc" placeholder="說明"><input class="fld" id="payer" placeholder="付款人（選填）"></div>',1);
+    $('#amt').value=I.amt;$('#desc').value=I.desc;$('#payer').value=I.payer;
+    $('#amt').oninput=e=>{I.amt=e.target.value.replace(/[^\d]/g,'');e.target.value=I.amt;I.collect=null;draw()};
+    $('#desc').oninput=e=>I.desc=e.target.value;$('#payer').oninput=e=>I.payer=e.target.value;
+  }
+  if(view==='expense'){
+    f.innerHTML=sec('據點','<div class="chips" id="site"></div>')+sec('類別','<div class="chips" id="cats"></div>')+
+      sec('品項與金額','<input class="fld" id="item" placeholder="例：12 月房租、拖把替換布"><input class="fld big" id="amt" inputmode="numeric" placeholder="$0" style="margin-top:10px">')+
+      sec('付款方式','<div class="chips" id="meth"></div>')+
+      sec('收據照片 <span>選填</span>','<div class="ph"><img id="prev" alt="" hidden><label>📷 拍照或選照片<input type="file" accept="image/*" id="file" hidden></label></div><input class="fld" id="note" placeholder="備註（選填）" style="margin-top:10px">',1);
+    $('#item').value=E.item;$('#amt').value=E.amt;$('#note').value=E.note;
+    if(E.prev){$('#prev').src=E.prev;$('#prev').hidden=false}
+    $('#item').oninput=e=>{E.item=e.target.value;draw()};
+    $('#amt').oninput=e=>{E.amt=e.target.value.replace(/[^\d]/g,'');e.target.value=E.amt;draw()};
+    $('#note').oninput=e=>E.note=e.target.value;
+    $('#file').onchange=e=>{const fl=e.target.files[0];if(fl)shrink(fl)};
+  }
+  draw();window.scrollTo(0,0);
+}
+function shrink(file){
+  const rd=new FileReader();
+  rd.onload=()=>{const img=new Image();img.onload=()=>{const k=Math.min(1,1400/Math.max(img.width,img.height)),c=document.createElement('canvas');
+    c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    E.prev=c.toDataURL('image/jpeg',0.78);E.photo={data:E.prev.split(',')[1],mime:'image/jpeg',ext:'.jpg'};$('#prev').src=E.prev;$('#prev').hidden=false;draw()};img.src=rd.result};
+  rd.readAsDataURL(file);
+}
+async function loadDay(site,date){
+  const k=site+'|'+date;if(DAY[k])return;DAY[k]='loading';
+  try{DAY[k]=await api('day',site,date)}catch(e){DAY[k]=[]}
+  if(view==='book')draw();
+}
+
+function draw(){
+  const go=$('#go');if(!go)return;
+  if(view==='book'){
+    const sites=BOOT.sites;
+    $('#rooms').innerHTML=sites.map(s=>'<div class="site">'+esc(s)+'</div><div class="chips" data-s="'+esc(s)+'"></div>').join('');
+    sites.forEach(s=>chips(document.querySelector('[data-s="'+s+'"]'),BOOT.rooms.filter(r=>r.site===s),B.room,r=>B.room=r,r=>esc(r.room)+'<small>'+money(r.rate)+'/時</small>'));
+    const dl=[[BOOT.today,'今天'],[addD(1),'明天'],[addD(2),'後天']];
+    $('#days').innerHTML=dl.map(([d,t])=>'<button type="button" class="chip tall'+(B.date===d?' on':'')+'" data-d="'+d+'">'+t+'<small>'+md(d)+'（'+wk(d)+'）</small></button>').join('');
+    $('#days').querySelectorAll('button').forEach(b=>b.onclick=()=>{B.date=b.dataset.d;$('#date').value=B.date;draw()});
+    const sm=mins(B.start);
+    chips($('#durs'),DURS.filter(h=>sm+h*60<=1440),B.dur,h=>B.dur=h,h=>h+' 小時<small>到 '+hm(sm+h*60)+'</small>');
+    const regs=B.room?(BOOT.regulars[B.room.site]||[]):[].concat(...Object.values(BOOT.regulars)).slice(0,8);
+    chips($('#regs'),regs,B.who,w=>{B.who=w;$('#who').value=''});
+    chips($('#pays'),payOpts(),B.pay,p=>B.pay=p);
+    const end=hm(sm+B.dur*60);B._end=end;$('#endTxt').textContent=B.start+' – '+end;
+    let c=null;
+    if(B.room){const k=B.room.site+'|'+B.date;if(!DAY[k])loadDay(B.room.site,B.date);
+      if(Array.isArray(DAY[k]))c=DAY[k].find(b=>b.room===B.room.room&&mins(b.s)<sm+B.dur*60&&sm<mins(b.e));}
+    $('#clash').innerHTML=c?'<div class="warn">這段時間'+esc(c.room)+'已有「'+esc(c.who)+'」'+c.s+'–'+c.e+'，請換時間或教室</div>':'';
+    if(!B.room){$('#sumT').textContent='請選教室和時間';$('#sumA').textContent='';go.disabled=true;return}
+    const C=BOOT.acc[B.room.site+'|'+B.room.room+'|'+B.who]||0,f=B.who?free(C,B.dur,B.room.every):0;
+    B._amt=B.room.rate*(B.dur-f);B._free=f;
+    $('#sumT').innerHTML='<b>'+esc(B.room.site+' '+B.room.room)+'</b><br>'+md(B.date)+'（'+wk(B.date)+'）'+B.start+'–'+end+(B.who?'・'+esc(B.who):'')+(f?'<span class="gift">含贈送 '+f+' 小時（累計滿 '+B.room.every+' 送 1）</span>':'');
+    $('#sumA').textContent=money(B._amt);go.disabled=!!c;
+  }
+  if(view==='income'){
+    chips($('#site'),BOOT.sites,I.site,s=>{I.site=s;I.collect=null});
+    const list=BOOT.unpaid.filter(u=>u.site===I.site);
+    $('#unpaid').innerHTML=list.length?list.map(u=>'<div class="unp'+(I.collect===u.id?' open':'')+'"><div class="r"><div><b>'+esc(u.who)+'</b><small>'+md(u.date)+'（'+wk(u.date)+'）'+u.s+'–'+u.e+'・'+esc(u.room)+'</small></div><span class="m">'+money(u.amt)+'</span>'+
+      (I.collect===u.id?'':'<button type="button" data-c="'+esc(u.id)+'">收款</button>')+'</div><div class="pay"><div class="chips" data-m="'+esc(u.id)+'"></div></div></div>').join(''):'<div style="color:var(--ink2);font-size:14px">目前沒有未收租金</div>';
+    $('#unpaid').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{I.collect=b.dataset.c;draw()});
+    const open=list.find(u=>u.id===I.collect);
+    if(open)chips(document.querySelector('[data-m="'+open.id+'"]'),BOOT.methods,I.cmethod,m=>I.cmethod=m);
+    chips($('#cats'),BOOT.incCats,I.cat,c=>{I.cat=c;I.collect=null});
+    chips($('#meth'),BOOT.methods,I.method,m=>{I.method=m;I.collect=null});
+    if(open){$('#sumT').innerHTML='<b>收租金・'+esc(open.who)+'</b><br>'+md(open.date)+' '+esc(open.room)+'・'+esc(I.cmethod);$('#sumA').textContent=money(open.amt);go.textContent='確認收款'}
+    else{$('#sumT').innerHTML='<b>'+esc(I.site)+'・'+esc(I.cat)+'</b><br>'+esc(I.method);$('#sumA').textContent=I.amt?money(+I.amt):'';go.textContent='記錄收入'}
+    go.disabled=false;
+  }
+  if(view==='expense'){
+    chips($('#site'),BOOT.sites,E.site,s=>E.site=s);
+    chips($('#cats'),BOOT.expCats,E.cat,c=>E.cat=c);
+    chips($('#meth'),BOOT.methods,E.method,m=>E.method=m);
+    $('#sumT').innerHTML='<b>'+esc(E.site)+'・'+esc(E.cat)+'</b><br>'+(E.item?esc(E.item)+'・':'')+esc(E.method)+(E.photo?'・附收據':'');
+    $('#sumA').textContent=E.amt?'-'+money(+E.amt):'';go.textContent='記錄支出';go.disabled=false;
+  }
+}
+
+async function submit(){
+  const err=$('#err'),go=$('#go');err.textContent='';
+  let call;
+  if(view==='book'){
+    if(!B.room)return err.textContent='請先選教室';
+    if(!B.who){err.textContent='請填租借人';return $('#who').focus()}
+    call=()=>api('book',{site:B.room.site,room:B.room.room,date:B.date,start:B.start,end:B._end,who:B.who,pay:B.pay});
+  }
+  if(view==='income'){
+    const open=BOOT.unpaid.find(u=>u.id===I.collect);
+    if(open)call=()=>api('collect',open.id,I.cmethod);
+    else{if(!(+I.amt>0)){err.textContent='請輸入金額';return $('#amt').focus()}
+      call=()=>api('income',{site:I.site,cat:I.cat,amt:I.amt,method:I.method,desc:I.desc,payer:I.payer})}
+  }
+  if(view==='expense'){
+    if(!E.item.trim()){err.textContent='請填品項';return $('#item').focus()}
+    if(!(+E.amt>0)){err.textContent='請輸入金額';return $('#amt').focus()}
+    call=()=>api('expense',{site:E.site,cat:E.cat,item:E.item,amt:E.amt,method:E.method,note:E.note},E.photo);
+  }
+  go.disabled=true;go.textContent='送出中…';
+  try{
+    const r=await call();
+    if(view==='book'){B.who='';B.room=null}
+    if(view==='income'){I.amt='';I.desc='';I.payer='';I.collect=null}
+    if(view==='expense'){E.item='';E.amt='';E.note='';E.photo=null;E.prev=''}
+    const back=view;
+    screen('<div class="bar"><b>JS 櫃台小幫手</b></div><div class="done"><div class="ok">✅ 已存進系統</div><pre>'+esc(r.text)+'</pre>'+
+      '<div style="color:var(--ink2);font-size:14px">同一則內容已推播到你的 LINE。</div>'+
+      '<button class="again" type="button" id="next">繼續記下一筆</button><button class="again" type="button" id="close" style="border-color:var(--line);color:var(--ink2)">關閉</button></div>');
+    $('#next').onclick=async()=>{location.hash='#'+back;await reboot()};
+    $('#close').onclick=()=>{try{liff.closeWindow()}catch(e){history.back()}};
+  }catch(e){err.textContent=e.message;draw();go.textContent=view==='book'?'送出預約':view==='income'?'記錄收入':'記錄支出'}
+}
+
+function route(){const h=(location.hash||'#book').slice(1);view=['book','income','expense'].includes(h)?h:'book';if(BOOT&&$('#f'))build()}
+window.addEventListener('hashchange',route);
+start();
+}
+</script>
+</body>
+</html>
