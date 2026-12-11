@@ -194,7 +194,7 @@ table.rt td:first-child,table.rt th:first-child{text-align:left;font-weight:600}
 <script>
 /* ================= 連線 ================= */
 /* 獨立後台：放在 GitHub Pages 時，把 Apps Script 網址（結尾 /exec）貼在這裡；放在 Apps Script 裡則留空 */
-var API_URL = 'https://script.google.com/macros/s/AKfycbw5gyc7gjvho24I5tuUlv7fWU1C7_ndh_5FOKKz4SaXgCwMxqcU2CBXpNaJixB-fdqZ/exec';
+var API_URL = '在這裡貼上 Apps Script 網頁應用程式網址（結尾是 /exec）';
 var IS_GAS = !API_URL && !!(window.google && google.script && google.script.run);
 var S = { token: null, boot: null, site: null, view: 'home', date: null, month: null, hoFilter: '全部', data: {} };
 var store = {
@@ -768,12 +768,14 @@ function vReport() {
         '<div style="display:flex;gap:6px;justify-content:flex-end;margin-top:4px"><button class="btn sm ghost" data-stmt="' + i + '">對帳單</button>' +
         (m['未結'] > 0 ? '<button class="btn sm acc" data-settle="' + i + '">結清</button>' : '') + '</div></div></div>';
     }).join('') : '<div class="empty">這個月沒有月結的租借</div>';
-    html += '</div><button class="btn block" id="xlsBtn" style="margin-top:18px">⬇ 匯出 ' + monthLabel(S.month) + ' Excel 報表</button><div class="hint">完整明細都在 Google 試算表的「收入」「支出」「租借」分頁</div>';
+    html += '</div><button class="btn block" id="xlsBtn" style="margin-top:18px">⬇ 匯出 ' + monthLabel(S.month) + ' Excel 報表</button>' +
+      (S.boot.user['角色'] === '管理員' ? '<label class="btn ghost block" style="margin-top:10px">⬆ 匯入點數購買 Excel<input type="file" id="planFile" accept=".xlsx,.xls,.csv" class="hide"></label>' : '') + '<div class="hint">完整明細都在 Google 試算表的「收入」「支出」「租借」分頁</div>';
     el.innerHTML = html;
     $('#mPrev').onclick = function () { S.month = addMonth(S.month, -1); refresh(); };
     $('#mNext').onclick = function () { S.month = addMonth(S.month, 1); refresh(); };
     $$('[data-settle]', el).forEach(function (b) { b.onclick = function () { settleForm(r['月結'][+b.dataset.settle]); }; });
     $$('[data-stmt]', el).forEach(function (b) { b.onclick = function () { statement(r['月結'][+b.dataset.stmt]); }; });
+    if ($('#planFile')) $('#planFile').onchange = function () { var f = this.files[0]; this.value = ''; if (f) importPlansFile(f); };
     $('#xlsBtn').onclick = function () {
       if (S.boot.sites.length < 2) return exportXls(S.site);
       openSheet('匯出月報', '<div class="f"><label>' + monthLabel(S.month) + '</label></div><div class="acts" style="flex-direction:column">' +
@@ -860,6 +862,83 @@ function exportXls(site) {
     X.writeFile(wb, 'JS月報_' + d.month + '_' + (multi ? '全部據點' : d.sites[0]) + '.xlsx');
     toast('已下載 Excel');
   }).catch(oops);
+}
+/* ---- 點數購買 Excel 匯入 ---- */
+function importPlansFile(file) {
+  toast('讀取檔案中…');
+  loadXlsx().then(function (X) {
+    return file.arrayBuffer().then(function (buf) {
+      var wb;
+      if (/\.csv$/i.test(file.name)) {
+        // CSV 先用 UTF-8 解，出現亂碼再試 Big5
+        var txt = new TextDecoder('utf-8').decode(buf);
+        if (txt.indexOf('\uFFFD') >= 0) { try { txt = new TextDecoder('big5').decode(buf); } catch (e) { } }
+        wb = X.read(txt.replace(/^\uFEFF/, ''), { type: 'string', raw: true });
+      } else wb = X.read(buf, { type: 'array', cellDates: true });
+      var ws = wb.Sheets[wb.SheetNames[0]], A = X.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+      var hi = -1, col = {};
+      var want = { date: '交易日期', name: '客戶姓名', item: '項目', price: '單價', discount: '折扣', amount: '金額', order: '訂單編號', note: '訂單備註' };
+      for (var i = 0; i < Math.min(A.length, 30) && hi < 0; i++) {
+        var row = A[i].map(function (c) { return String(c).replace(/\s/g, ''); });
+        if (row.indexOf('交易日期') >= 0 && row.indexOf('金額') >= 0) {
+          hi = i; Object.keys(want).forEach(function (k) { col[k] = row.indexOf(want[k]); });
+        }
+      }
+      if (hi < 0) throw new Error('找不到「交易日期」和「金額」欄位，請確認是點數購買的 Excel');
+      function toDate(v) {
+        if (v instanceof Date) return ymd(v);
+        if (typeof v === 'number') { var d = X.SSF.parse_date_code(v); return d ? d.y + '-' + p2(d.m) + '-' + p2(d.d) : ''; }
+        var m = String(v).match(/(\d{4})\D(\d{1,2})\D(\d{1,2})/); return m ? m[1] + '-' + p2(+m[2]) + '-' + p2(+m[3]) : '';
+      }
+      function num(v) { var n = Number(String(v).replace(/[^\d.\-]/g, '')); return isNaN(n) ? 0 : n; }
+      var dup = {}, rows = [];
+      A.slice(hi + 1).forEach(function (r) {
+        var date = toDate(r[col.date]), amount = num(r[col.amount]);
+        if (!date || !amount) return;
+        var x = { date: date, name: String(r[col.name] || '').trim(), item: String(r[col.item] || '').trim(),
+          price: col.price >= 0 ? num(r[col.price]) : 0, discount: col.discount >= 0 ? String(r[col.discount]).trim() : '', amount: amount, site: S.boot.sites[0] };
+        var note = col.note >= 0 ? String(r[col.note]) : '';
+        // 單堂：項目開頭是課程時間，或備註寫預約；其他算方案購買
+        x.cat = (/^\d{4}-\d{2}-\d{2}\s+\d{1,2}:\d{2}/.test(x.item) || /預約/.test(note)) ? '單堂費' : '方案購買';
+        // 項目有「台中」的先預設台中（預覽時還可以切換）
+        if (S.boot.sites.indexOf('台中') >= 0 && x.item.indexOf('台中') >= 0) x.site = '台中';
+        var order = col.order >= 0 ? String(r[col.order] || '').trim() : '';
+        var base = order || [x.date, x.name, x.item, x.amount].join('|');
+        dup[base] = (dup[base] || 0) + 1; x.key = base + '#' + dup[base];
+        if (x.discount === '0') x.discount = '';
+        rows.push(x);
+      });
+      if (!rows.length) throw new Error('檔案裡沒有可匯入的資料');
+      planPreview(rows);
+    });
+  }).catch(oops);
+}
+function planPreview(rows) {
+  var sites = S.boot.sites;
+  function body() {
+    var sum = {};
+    rows.forEach(function (x) { var k = x.date.slice(0, 7) + '｜' + x.site; sum[k] = (sum[k] || 0) + x.amount; });
+    var cats = {}; rows.forEach(function (x) { cats[x.cat] = (cats[x.cat] || 0) + 1; });
+    return '<div class="hint" style="margin:0 0 10px">共 ' + rows.length + ' 筆（' + Object.keys(cats).map(function (k) { return k + ' ' + cats[k]; }).join('、') + '）。預設算' + esc(sites[0]) + '，項目有「台中」的先算台中；點每一列右邊的據點可以切換。</div>' +
+      '<div class="chips" style="margin-bottom:10px">' + Object.keys(sum).sort().map(function (k) { return '<span class="chip">' + esc(k) + '<b>' + money(sum[k]) + '</b></span>'; }).join('') + '</div>' +
+      '<div class="card" style="max-height:52vh;overflow:auto">' + rows.map(function (x, i) {
+        return '<div class="row"><div class="main"><div class="t">' + esc(x.item || '（無項目）') + '</div><div class="s"><span class="tag ' + (x.cat === '單堂費' ? 't-grey' : 't-blue') + '">' + x.cat + '</span> ' + md(x.date) + '・' + esc(x.name) +
+          (x.discount ? '・單價 ' + money(x.price) + ' 折扣 ' + esc(x.discount) : '') + '</div></div><div class="amt"' + (x.amount < 0 ? ' style="color:var(--bad)"' : '') + '>' + money(x.amount) + '</div>' +
+          (sites.length > 1 ? '<button class="btn sm ' + (x.site === sites[0] ? 'ghost' : 'acc') + '" data-sw="' + i + '">' + esc(x.site) + '</button>' : '') + '</div>';
+      }).join('') + '</div><button class="btn acc block" id="planGo" style="margin-top:14px">匯入 ' + rows.length + ' 筆</button>' +
+      '<div class="hint">已經匯入過的會自動跳過（用訂單編號判斷）。退費是負數，會從收入扣掉。</div>';
+  }
+  function mount(sh) {
+    $$('[data-sw]', sh).forEach(function (b) {
+      b.onclick = function () { var x = rows[+b.dataset.sw]; x.site = sites[(sites.indexOf(x.site) + 1) % sites.length]; var st = $('#sheet').scrollTop, ls = $('.card', sh).scrollTop; openSheet('匯入點數購買', body(), mount); $('#sheet').scrollTop = st; $('.card', $('#sheet')).scrollTop = ls; };
+    });
+    $('#planGo').onclick = function () {
+      busy(this, call('importPlans', rows)).then(function (r) {
+        closeSheet(); toast('已匯入 ' + r.added + ' 筆' + (r.skipped ? '，跳過 ' + r.skipped + ' 筆（之前匯過）' : '')); refresh();
+      }).catch(oops);
+    };
+  }
+  openSheet('匯入點數購買', body(), mount);
 }
 function settleForm(m) {
   var body = '<div class="card pad" style="margin-bottom:14px"><b>' + esc(m['租借人']) + '</b><div style="font-size:13px;color:var(--ink2)">' + monthLabel(S.month) + '・' + esc(S.site) + '・' + m['次數'] + ' 次 ' + m['時數'] + ' 小時</div>' +
