@@ -24,8 +24,8 @@ button,input{font:inherit;color:inherit}
 .bar{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);z-index:5}
 .bar b{flex:1;font-size:17px}
 .bar .x{width:36px;height:36px;border-radius:50%;border:0;background:var(--bg);font-size:18px;color:var(--ink2)}
-.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:61px;z-index:4}
-.tabs a{display:flex;align-items:center;justify-content:center;height:42px;border-radius:10px;font-weight:700;font-size:15px;color:var(--ink2);text-decoration:none}
+.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding:8px 8px;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:61px;z-index:4}
+.tabs a{display:flex;align-items:center;justify-content:center;height:42px;border-radius:10px;font-weight:700;font-size:14px;white-space:nowrap;color:var(--ink2);text-decoration:none}
 .tabs a.on{background:var(--gbg);color:var(--gd)}
 .big{font-size:28px;font-weight:800;height:60px;text-align:right;font-variant-numeric:tabular-nums}
 .unp{border:1.5px solid var(--line);border-radius:12px;margin-top:8px;overflow:hidden}
@@ -50,6 +50,31 @@ button,input{font:inherit;color:inherit}
 .done{flex:1;padding:24px 16px}
 .done .ok{font-size:20px;font-weight:800;margin-bottom:12px}
 .done pre{white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.6;background:var(--gbg);border-radius:14px;padding:14px;margin:0 0 12px;color:var(--ink)}
+.mh{display:flex;align-items:center;gap:8px;margin:4px 0 10px}
+.mh b{flex:1;text-align:center;font-size:17px}
+.mh button{width:44px;height:40px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);font-size:18px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.cal .w{font-size:12px;color:var(--ink2);text-align:center;padding:2px 0}
+.cal .d{min-height:60px;border-radius:10px;border:1.5px solid transparent;background:var(--bg);padding:4px 4px;display:flex;flex-direction:column;gap:2px;align-items:stretch;text-align:left}
+.cal .d b{font-size:13px}
+.cal .d.today b{color:var(--gd)}
+.cal .d.on{border-color:var(--g);background:var(--gbg)}
+.cal .d.out{visibility:hidden}
+.cal .d i{display:block;height:5px;border-radius:3px}
+.cal .d em{font-style:normal;font-size:10.5px;color:var(--ink2)}
+.list .it{display:flex;gap:10px;align-items:center;padding:11px 0;border-top:1px solid var(--line)}
+.list .it:first-child{border-top:0}
+.list .b5{width:5px;align-self:stretch;border-radius:3px;flex:none}
+.list .tx{flex:1;min-width:0}.list .tx b{display:block;font-size:15px}.list .tx small{display:block;color:var(--ink2);font-size:13px}
+.list .m{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap;margin-top:3px}
+.t-ok{background:var(--gbg);color:var(--gd)}.t-bad{background:var(--badbg);color:var(--bad)}.t-blue{background:light-dark(#e3edf8,#1b2a3c);color:light-dark(#2f6aa8,#8fbfef)}.t-grey{background:var(--bg);color:var(--ink2)}
+.pos{color:var(--gd)}.vd{opacity:.45}.vd .m{text-decoration:line-through}
+.totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 6px}
+.totals div{background:var(--bg);border-radius:12px;padding:10px}
+.totals small{font-size:12px;color:var(--ink2)}.totals b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.dh{font-size:13px;font-weight:700;color:var(--ink2);margin:16px 0 0}
+.empty{color:var(--ink2);font-size:14px;padding:16px 0;text-align:center}
 .demo{font-size:13px;color:var(--ink2);background:var(--bg);padding:8px 16px}
 form{padding:6px 16px 0;flex:1}
 .sec{padding:14px 0;border-bottom:1px solid var(--line)}
@@ -97,7 +122,7 @@ form{padding:6px 16px 0;flex:1}
 <script>
 {
 /* ===== 設定：換成你自己的 ===== */
-const LIFF_ID = '2013118387-bAvLkIL6';
+const LIFF_ID = '2013118387';
 const API_URL = 'https://script.google.com/macros/s/AKfycbw5gyc7gjvho24I5tuUlv7fWU1C7_ndh_5FOKKz4SaXgCwMxqcU2CBXpNaJixB-fdqZ/exec';
 /* ============================= */
 
@@ -113,7 +138,8 @@ const wk=s=>'日一二三四五六'[new Date(s+'T00:00').getDay()];
 const md=s=>(+s.slice(5,7))+'/'+(+s.slice(8,10));
 function free(C,h,N){if(!(N>0))return 0;const c=N+1,e=C+h;let f=0;for(let n=Math.floor(C/c);n*c<e;n++){const a=n*c+N;f+=Math.max(0,Math.min(e,a+1)-Math.max(C,a))}return Math.round(f*100)/100}
 
-let TOKEN='',BOOT=null,view='book',DAY={};
+let TOKEN='',BOOT=null,view='book',DAY={},MON={},RECS={};
+const CAL={site:'',month:'',day:''},LOG={site:'',month:'',kind:'全部',q:''};
 const B={room:null,date:'',start:'14:00',dur:2,who:'',pay:'未付'};
 const I={site:'',cat:'',amt:'',method:'',desc:'',payer:'',collect:null,cmethod:''};
 const E={site:'',cat:'',item:'',amt:'',method:'',photo:null,prev:'',note:''};
@@ -141,16 +167,18 @@ async function start(){
 }
 async function reboot(){
   screen('<div class="load"><div class="spin"></div>載入中…</div>');
-  BOOT=await api('boot');DAY={};
+  BOOT=await api('boot');DAY={};MON={};RECS={};
   const S=BOOT.sites[0];
   B.date=B.date||BOOT.today;
   I.site=I.site||S;I.cat=I.cat||BOOT.incCats[0];I.method=I.method||BOOT.methods[0];I.cmethod=I.cmethod||BOOT.methods[0];
   E.site=E.site||S;E.cat=E.cat||BOOT.expCats[0];E.method=E.method||BOOT.methods[0];
+  CAL.site=CAL.site||S;CAL.month=CAL.month||BOOT.today.slice(0,7);CAL.day=CAL.day||BOOT.today;
+  LOG.site=LOG.site||S;LOG.month=LOG.month||BOOT.today.slice(0,7);
   shell();route();
 }
 function shell(){
   screen('<div class="bar"><b>JS 櫃台小幫手</b><span style="font-size:13px;color:var(--ink2)">'+esc(BOOT.me)+'</span></div>'+
-    '<nav class="tabs" id="tabs"><a href="#book">預約場地</a><a href="#income">收入</a><a href="#expense">支出</a></nav>'+
+    '<nav class="tabs" id="tabs"><a href="#book">預約</a><a href="#cal">行事曆</a><a href="#income">收入</a><a href="#expense">支出</a><a href="#log">紀錄</a></nav>'+
     '<form id="f" novalidate></form><div class="sum"><div class="sumline"><div class="t" id="sumT"></div><div class="amt" id="sumA"></div></div>'+
     '<button class="go" id="go" type="button">送出</button><div class="err" id="err"></div></div>');
   $('#go').onclick=submit;
@@ -163,8 +191,31 @@ function chips(el,items,cur,cb,render){
 const sec=(label,inner,last)=>'<div class="sec"'+(last?' style="border-bottom:0"':'')+'><div class="lbl">'+label+'</div>'+inner+'</div>';
 const payOpts=()=>['未付'].concat(BOOT.methods.map(m=>'已付・'+m)).concat(['月結']);
 
+const addM=(m,n)=>{const d=new Date(m+'-01T00:00');d.setMonth(d.getMonth()+n);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
+const mLabel=m=>m.slice(0,4)+' 年 '+(+m.slice(5))+' 月';
+const payTag=p=>'<span class="tag '+({'已付':'t-ok','未付':'t-bad','部分':'t-bad','月結中':'t-blue'}[p]||'t-grey')+'">'+esc(p)+'</span>';
+const roomColor=(site,room)=>(BOOT.rooms.find(r=>r.site===site&&r.room===room)||{}).color||'#8a7f74';
+async function loadMon(){const k=CAL.site+'|'+CAL.month;if(MON[k])return;MON[k]='loading';try{MON[k]=await api('month',CAL.site,CAL.month)}catch(e){MON[k]=[];$('#err').textContent=e.message}if(view==='cal')draw()}
+async function loadRecs(){const k=LOG.site+'|'+LOG.month;if(RECS[k])return;RECS[k]='loading';try{RECS[k]=await api('records',LOG.site,LOG.month)}catch(e){RECS[k]=[];$('#err').textContent=e.message}if(view==='log')draw()}
 function build(){
   $('#err').textContent='';
+  document.querySelector('.sum').hidden=(view==='cal'||view==='log');
+  if(view==='cal'){
+    $('#f').innerHTML='<div class="sec"><div class="chips" id="site"></div></div><div class="sec"><div class="mh"><button type="button" id="mp" aria-label="上個月">‹</button><b id="ml"></b><button type="button" id="mn" aria-label="下個月">›</button></div><div class="cal" id="grid"></div></div><div class="sec" style="border-bottom:0"><div class="lbl" id="dl"></div><div class="list" id="dlist"></div></div>';
+    $('#mp').onclick=()=>{CAL.month=addM(CAL.month,-1);CAL.day=CAL.month+'-01';draw()};
+    $('#mn').onclick=()=>{CAL.month=addM(CAL.month,1);CAL.day=CAL.month+'-01';draw()};
+    document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+view));
+    draw();window.scrollTo(0,0);return;
+  }
+  if(view==='log'){
+    $('#f').innerHTML='<div class="sec"><div class="chips" id="site"></div><div class="mh" style="margin-top:12px"><button type="button" id="mp" aria-label="上個月">‹</button><b id="ml"></b><button type="button" id="mn" aria-label="下個月">›</button></div>'+
+      '<div class="chips" id="kind"></div><input class="fld" id="q" placeholder="搜尋：品項、說明、付款人、經手人、金額" style="margin-top:10px"></div><div class="sec" style="border-bottom:0"><div class="totals" id="tot"></div><div class="list" id="rlist"></div></div>';
+    $('#q').value=LOG.q;$('#q').oninput=e=>{LOG.q=e.target.value.trim();draw()};
+    $('#mp').onclick=()=>{LOG.month=addM(LOG.month,-1);draw()};
+    $('#mn').onclick=()=>{LOG.month=addM(LOG.month,1);draw()};
+    document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+view));
+    draw();window.scrollTo(0,0);return;
+  }
   document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+view));
   const f=$('#f');
   if(view==='book'){
@@ -217,6 +268,49 @@ async function loadDay(site,date){
 
 function draw(){
   const go=$('#go');if(!go)return;
+  if(view==='cal'){
+    chips($('#site'),BOOT.sites,CAL.site,s=>CAL.site=s);
+    $('#ml').textContent=mLabel(CAL.month);
+    const k=CAL.site+'|'+CAL.month,data=MON[k];
+    if(!data)loadMon();
+    const list=Array.isArray(data)?data:[];
+    const first=new Date(CAL.month+'-01T00:00'),days=new Date(first.getFullYear(),first.getMonth()+1,0).getDate(),lead=first.getDay();
+    let h='日一二三四五六'.split('').map(w=>'<div class="w">'+w+'</div>').join('');
+    for(let i=0;i<lead;i++)h+='<div class="d out"></div>';
+    for(let d=1;d<=days;d++){
+      const ds=CAL.month+'-'+pad(d),items=list.filter(r=>r.date===ds);
+      h+='<button type="button" class="d'+(ds===BOOT.today?' today':'')+(ds===CAL.day?' on':'')+'" data-d="'+ds+'"><b>'+d+'</b>'+
+        items.slice(0,3).map(r=>'<i style="background:'+esc(roomColor(CAL.site,r.room))+'"></i>').join('')+(items.length>3?'<em>+'+(items.length-3)+'</em>':'')+'</button>';
+    }
+    $('#grid').innerHTML=data==='loading'||!data?h.replace(/<i[^>]*><\/i>/g,''):h;
+    $('#grid').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{CAL.day=b.dataset.d;draw()});
+    const di=list.filter(r=>r.date===CAL.day);
+    $('#dl').innerHTML=md(CAL.day)+'（'+wk(CAL.day)+'） <span>'+(data==='loading'||!data?'載入中…':di.length+' 筆')+'</span>';
+    $('#dlist').innerHTML=(di.length?di.map(r=>'<div class="it"><span class="b5" style="background:'+esc(roomColor(CAL.site,r.room))+'"></span><div class="tx"><b>'+r.s+'–'+r.e+'　'+esc(r.who)+'</b><small>'+esc(r.room)+(r.type==='外租'?'・'+money(r.amt)+(r.free?'・含贈送 '+r.free+' 小時':''):'・'+esc(r.type))+'</small></div>'+(r.type==='外租'?payTag(r.pay):'')+'</div>').join(''):(data==='loading'||!data?'':'<div class="empty">這天沒有預約</div>'))+
+      (CAL.day>=BOOT.today?'<button class="again" type="button" id="bookDay">預約 '+md(CAL.day)+'（'+wk(CAL.day)+'）</button>':'');
+    if($('#bookDay'))$('#bookDay').onclick=()=>{B.date=CAL.day;location.hash='#book'};
+    return;
+  }
+  if(view==='log'){
+    chips($('#site'),BOOT.sites,LOG.site,s=>LOG.site=s);
+    chips($('#kind'),['全部','收入','支出'],LOG.kind,k=>LOG.kind=k);
+    $('#ml').textContent=mLabel(LOG.month);
+    const k=LOG.site+'|'+LOG.month,data=RECS[k];
+    if(!data)loadRecs();
+    if(!Array.isArray(data)){$('#tot').innerHTML='';$('#rlist').innerHTML='<div class="empty">載入中…</div>';return}
+    const q=LOG.q.toLowerCase();
+    const rows=data.filter(r=>(LOG.kind==='全部'||r.kind===LOG.kind)&&(!q||[r.cat,r.text,r.who,r.by,r.method,String(r.amt)].join(' ').toLowerCase().includes(q)));
+    const ok=rows.filter(r=>!r.void),inc=ok.filter(r=>r.kind==='收入').reduce((a,r)=>a+r.amt,0),exp=ok.filter(r=>r.kind==='支出').reduce((a,r)=>a+r.amt,0);
+    $('#tot').innerHTML='<div><small>收入</small><b class="pos">'+money(inc)+'</b></div><div><small>支出</small><b>'+money(exp)+'</b></div><div><small>筆數</small><b>'+rows.length+'</b></div>';
+    let h='',last='';
+    rows.forEach(r=>{
+      if(r.date!==last){h+='<div class="dh">'+md(r.date)+'（'+wk(r.date)+'）</div>';last=r.date}
+      h+='<div class="it'+(r.void?' vd':'')+'"><div class="tx"><b>'+esc(r.cat)+(r.text?'・'+esc(r.text):'')+(r.receipt?' 📎':'')+'</b><small>'+esc(r.method)+(r.who?'・'+esc(r.who):'')+'・'+esc(r.by)+' 記於 '+esc(String(r.at).slice(5))+(r.void?'・已作廢':'')+'</small></div>'+
+        '<div class="m '+(r.kind==='收入'?'pos':'')+'">'+(r.kind==='收入'?'+':'-')+money(r.amt)+'</div></div>';
+    });
+    $('#rlist').innerHTML=h||'<div class="empty">'+(q?'找不到符合「'+esc(LOG.q)+'」的紀錄':'這個月還沒有紀錄')+'</div>';
+    return;
+  }
   if(view==='book'){
     const sites=BOOT.sites;
     $('#rooms').innerHTML=sites.map(s=>'<div class="site">'+esc(s)+'</div><div class="chips" data-s="'+esc(s)+'"></div>').join('');
@@ -297,7 +391,7 @@ async function submit(){
   }catch(e){err.textContent=e.message;draw();go.textContent=view==='book'?'送出預約':view==='income'?'記錄收入':'記錄支出'}
 }
 
-function route(){const h=(location.hash||'#book').slice(1);view=['book','income','expense'].includes(h)?h:'book';if(BOOT&&$('#f'))build()}
+function route(){const h=(location.hash||'#book').slice(1);view=['book','cal','income','expense','log'].includes(h)?h:'book';if(BOOT&&$('#f'))build()}
 window.addEventListener('hashchange',route);
 start();
 }
