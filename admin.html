@@ -194,7 +194,7 @@ table.rt td:first-child,table.rt th:first-child{text-align:left;font-weight:600}
 <script>
 /* ================= 連線 ================= */
 /* 獨立後台：放在 GitHub Pages 時，把 Apps Script 網址（結尾 /exec）貼在這裡；放在 Apps Script 裡則留空 */
-var API_URL = '在這裡貼上 Apps Script 網頁應用程式網址（結尾是 /exec）';
+var API_URL = 'https://script.google.com/macros/s/AKfycbw5gyc7gjvho24I5tuUlv7fWU1C7_ndh_5FOKKz4SaXgCwMxqcU2CBXpNaJixB-fdqZ/exec';
 var IS_GAS = !API_URL && !!(window.google && google.script && google.script.run);
 var S = { token: null, boot: null, site: null, view: 'home', date: null, month: null, hoFilter: '全部', data: {} };
 var store = {
@@ -768,12 +768,21 @@ function vReport() {
         '<div style="display:flex;gap:6px;justify-content:flex-end;margin-top:4px"><button class="btn sm ghost" data-stmt="' + i + '">對帳單</button>' +
         (m['未結'] > 0 ? '<button class="btn sm acc" data-settle="' + i + '">結清</button>' : '') + '</div></div></div>';
     }).join('') : '<div class="empty">這個月沒有月結的租借</div>';
-    html += '</div><div class="hint">完整明細都在 Google 試算表的「收入」「支出」「租借」分頁</div>';
+    html += '</div><button class="btn block" id="xlsBtn" style="margin-top:18px">⬇ 匯出 ' + monthLabel(S.month) + ' Excel 報表</button><div class="hint">完整明細都在 Google 試算表的「收入」「支出」「租借」分頁</div>';
     el.innerHTML = html;
     $('#mPrev').onclick = function () { S.month = addMonth(S.month, -1); refresh(); };
     $('#mNext').onclick = function () { S.month = addMonth(S.month, 1); refresh(); };
     $$('[data-settle]', el).forEach(function (b) { b.onclick = function () { settleForm(r['月結'][+b.dataset.settle]); }; });
     $$('[data-stmt]', el).forEach(function (b) { b.onclick = function () { statement(r['月結'][+b.dataset.stmt]); }; });
+    $('#xlsBtn').onclick = function () {
+      if (S.boot.sites.length < 2) return exportXls(S.site);
+      openSheet('匯出月報', '<div class="f"><label>' + monthLabel(S.month) + '</label></div><div class="acts" style="flex-direction:column">' +
+        '<button class="btn acc" id="xOne">只匯出' + esc(S.site) + '</button><button class="btn ghost" id="xAll">全部據點（' + esc(S.boot.sites.join('、')) + '）</button></div>' +
+        '<div class="hint">全部據點會放在同一個檔案，明細多一欄「據點」</div>', function () {
+          $('#xOne').onclick = function () { closeSheet(); exportXls(S.site); };
+          $('#xAll').onclick = function () { closeSheet(); exportXls('全部'); };
+        });
+    };
   }).catch(oops);
 }
 function statement(m) {
@@ -801,6 +810,55 @@ function statement(m) {
       };
       if ($('#stSettle')) $('#stSettle').onclick = function () { settleForm(m); };
     });
+  }).catch(oops);
+}
+function loadXlsx() {
+  return new Promise(function (res, rej) {
+    if (window.XLSX) return res(window.XLSX);
+    var sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    sc.onload = function () { res(window.XLSX); }; sc.onerror = function () { rej(new Error('Excel 元件載入失敗，請檢查網路')); };
+    document.head.appendChild(sc);
+  });
+}
+function exportXls(site) {
+  toast('產生報表中…');
+  Promise.all([loadXlsx(), call('exportMonth', site, S.month)]).then(function (res) {
+    var X = res[0], d = res[1], wb = X.utils.book_new(), multi = d.sites.length > 1;
+    var title = 'JS Dance Gallery 月報　' + monthLabel(d.month) + '　' + d.sites.join('、');
+    /* 摘要 */
+    var A = [[title], ['匯出時間', new Date().toLocaleString('zh-TW')], []];
+    d.summary.forEach(function (r) {
+      A.push(['【' + r.site + '】']);
+      A.push(['項目', '金額']);
+      [['收入合計', r['收入合計']], ['支出合計', r['支出合計']], ['淨額', r['淨額']], ['現金收入', r['現金收入']], ['現金支出', r['現金支出']], ['現金淨額', r['現金淨額']], ['未收租金', r['未收租金']], ['月結未結', r['月結未結']]].forEach(function (x) { A.push(x); });
+      A.push([]); A.push(['收入類別', '金額']); r['收入類別'].forEach(function (x) { A.push([x.k, x.v]); });
+      A.push([]); A.push(['收款方式', '金額']); r['收入方式'].forEach(function (x) { A.push([x.k, x.v]); });
+      A.push([]); A.push(['支出類別', '金額']); r['支出類別'].forEach(function (x) { A.push([x.k, x.v]); });
+      A.push([]); A.push(['場地', '外租次數', '外租時數', '贈送時數', '內部時數', '應收', '已收']);
+      r['場地'].forEach(function (x) { A.push([x['場地'], x['外租次數'], x['外租時數'], x['贈送時數'] || 0, x['內部時數'], x['應收'], x['已收']]); });
+      if (r['月結'].length) { A.push([]); A.push(['月結租借人', '次數', '時數', '應收', '已收', '未結']); r['月結'].forEach(function (m) { A.push([m['租借人'], m['次數'], m['時數'], m['應收'], m['已收'], m['未結']]); }); }
+      A.push([]); A.push([]);
+    });
+    var ws = X.utils.aoa_to_sheet(A); ws['!cols'] = [{ wch: 16 }, { wch: 12 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 10 }];
+    X.utils.book_append_sheet(wb, ws, '摘要');
+    function sheet(name, head, rows, widths) {
+      var w = X.utils.aoa_to_sheet([head].concat(rows)); w['!cols'] = widths.map(function (n) { return { wch: n }; });
+      w['!autofilter'] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length, c: head.length - 1 } }) };
+      X.utils.book_append_sheet(wb, w, name);
+    }
+    var pre = function (r) { return multi ? [r['據點']] : []; }, ph = multi ? ['據點'] : [], pw = multi ? [6] : [];
+    sheet('收入明細', ['日期'].concat(ph, ['類別', '說明', '付款人', '付款方式', '金額', '經手人', '狀態', '登記時間']),
+      d.income.map(function (r) { return [r['日期']].concat(pre(r), [r['類別'], r['說明'], r['付款人'], r['付款方式'], r['金額'], r['經手人'], r['狀態'], r['建立時間']]); }),
+      [11].concat(pw, [10, 30, 12, 9, 10, 9, 6, 16]));
+    sheet('支出明細', ['日期'].concat(ph, ['類別', '品項', '付款方式', '金額', '經手人', '備註', '收據連結', '狀態', '登記時間']),
+      d.expense.map(function (r) { return [r['日期']].concat(pre(r), [r['類別'], r['品項'], r['付款方式'], r['金額'], r['經手人'], r['備註'], String(r['收據'] || '').indexOf('http') === 0 ? r['收據'] : '', r['狀態'], r['建立時間']]); }),
+      [11].concat(pw, [10, 28, 9, 10, 9, 16, 30, 6, 16]));
+    sheet('場地租借', ['日期', '星期'].concat(ph, ['場地', '開始', '結束', '時數', '類型', '租借人', '金額', '贈送時數', '已收', '付款狀態', '月結', '聯絡方式', '備註']),
+      d.rentals.map(function (r) { return [r['日期'], r['星期']].concat(pre(r), [r['場地'], r['開始'], r['結束'], r['時數'], r['類型'], r['租借人'], r['金額'], r['贈送時數'] || 0, r['已收'], r['付款'], r['月結'] === '是' ? '是' : '', r['聯絡方式'], r['備註']]); }),
+      [11, 5].concat(pw, [10, 7, 7, 6, 8, 18, 9, 8, 9, 8, 5, 14, 24]));
+    X.writeFile(wb, 'JS月報_' + d.month + '_' + (multi ? '全部據點' : d.sites[0]) + '.xlsx');
+    toast('已下載 Excel');
   }).catch(oops);
 }
 function settleForm(m) {
