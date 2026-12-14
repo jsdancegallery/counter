@@ -81,6 +81,10 @@ button,input{font:inherit;color:inherit}
 .sm.red{border-color:var(--bad);color:var(--bad)}.sm.redf{background:var(--bad);border-color:var(--bad);color:#fff}
 .msg{background:var(--gbg);color:var(--gd);border-radius:10px;padding:10px 12px;font-size:14px;font-weight:600;margin-bottom:8px;white-space:pre-line}
 .row2b{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.tsel{display:flex;align-items:center;gap:6px}
+.tsel select{flex:1;height:48px;border:1.5px solid var(--line);border-radius:12px;padding:0 10px;background:var(--card);font-size:17px;font-weight:700;text-align:center;-webkit-appearance:none;appearance:none}
+.tsel b{font-size:18px;color:var(--ink2)}
+.tl{font-size:12px;color:var(--ink2);margin:10px 0 4px}
 .demo{font-size:13px;color:var(--ink2);background:var(--bg);padding:8px 16px}
 form{padding:6px 16px 0;flex:1}
 .sec{padding:14px 0;border-bottom:1px solid var(--line)}
@@ -195,6 +199,14 @@ function chips(el,items,cur,cb,render){
   el.innerHTML=items.map((x,i)=>'<button type="button" class="chip'+(render?' tall':'')+(x===cur?' on':'')+'" data-i="'+i+'">'+(render?render(x):esc(x))+'</button>').join('');
   el.querySelectorAll('button').forEach(b=>b.onclick=()=>{cb(items[+b.dataset.i]);draw()});
 }
+/* 時間選擇：小時＋分鐘（每 5 分鐘一格） */
+function tsel(id,val){
+  const p=(val||'00:00').split(':'),h=+p[0],m=Math.round(+p[1]/5)*5%60;
+  return '<div class="tsel" id="'+id+'"><select aria-label="時">'+Array.from({length:24},(_,i)=>'<option'+(i===h?' selected':'')+'>'+pad(i)+'</option>').join('')+'</select><b>:</b>'+
+    '<select aria-label="分">'+Array.from({length:12},(_,i)=>'<option'+(i*5===m?' selected':'')+'>'+pad(i*5)+'</option>').join('')+'</select></div>';
+}
+function bindTsel(id,cb){const el=$('#'+id),ss=el.querySelectorAll('select');ss.forEach(x=>x.onchange=()=>cb(ss[0].value+':'+ss[1].value))}
+function setTsel(id,val){const el=$('#'+id);if(!el)return;const ss=el.querySelectorAll('select'),p=val.split(':');ss[0].value=p[0];ss[1].value=pad(Math.round(+p[1]/5)*5%60)}
 const sec=(label,inner,last)=>'<div class="sec"'+(last?' style="border-bottom:0"':'')+'><div class="lbl">'+label+'</div>'+inner+'</div>';
 const payOpts=()=>['未付'].concat(BOOT.methods.map(m=>'已付・'+m)).concat(['月結']);
 
@@ -231,24 +243,25 @@ function build(){
     f.innerHTML=sec('據點','<div class="chips" id="esite"></div>')+
       sec('發生什麼事','<div class="chips" id="etitles"></div><input class="fld" id="etitle" placeholder="或自己輸入，例如：冷氣漏水" style="margin-top:10px">')+
       sec('影響哪裡','<div class="chips" id="erooms"></div>')+
-      sec('日期與時間','<input class="fld" type="date" id="edate"><div class="chips" id="eall" style="margin-top:10px"></div><div class="row2" id="etime"><input class="fld" type="time" id="es" step="1800"><input class="fld" type="time" id="ee" step="1800"></div>')+
+      sec('日期與時間','<input class="fld" type="date" id="edate"><div class="chips" id="eall" style="margin-top:10px"></div><div class="row2" id="etime"><div><div class="tl">開始</div>'+tsel('es',EV.start)+'</div><div><div class="tl">結束</div>'+tsel('ee',EV.end)+'</div></div>')+
       sec('教室還能不能用','<div class="chips" id="eblock"></div>')+
       sec('備註 <span>選填</span>','<input class="fld" id="enote" placeholder="例如：台電施工、廠商 10 點到">',1);
-    $('#edate').value=EV.date;$('#es').value=EV.start;$('#ee').value=EV.end;$('#etitle').value=EV.title;$('#enote').value=EV.note;
+    $('#edate').value=EV.date;$('#etitle').value=EV.title;$('#enote').value=EV.note;
     $('#edate').onchange=e=>{if(e.target.value){EV.date=e.target.value;draw()}};
-    $('#es').onchange=e=>{EV.start=e.target.value;draw()};$('#ee').onchange=e=>{EV.end=e.target.value;draw()};
+    bindTsel('es',v=>{EV.start=v;draw()});bindTsel('ee',v=>{EV.end=v;draw()});
     $('#etitle').oninput=e=>{EV.title=e.target.value.trim();draw()};$('#enote').oninput=e=>EV.note=e.target.value;
     $('#go').textContent='記錄事件';draw();window.scrollTo(0,0);return;
   }
   if(view==='book'){
     f.innerHTML=sec('教室','<div id="rooms"></div>')+
-      sec('日期','<div class="chips" id="days"></div><div class="row2"><input class="fld" type="date" id="date" aria-label="日期"><input class="fld" type="time" id="start" step="1800" aria-label="開始時間"></div>')+
-      sec('租多久 <span id="endTxt"></span>','<div class="chips" id="durs"></div><div id="clash"></div>')+
+      sec('日期','<div class="chips" id="days"></div><div class="row2"><input class="fld" type="date" id="date" aria-label="日期"><div></div></div>')+
+      sec('時間 <span id="endTxt"></span>','<div class="row2"><div><div class="tl">開始</div>'+tsel('start',B.start)+'</div><div><div class="tl">結束</div>'+tsel('end',hm(Math.min(mins(B.start)+B.dur*60,1435)))+'</div></div><div class="tl" style="margin-top:12px">或直接點租多久</div><div class="chips" id="durs"></div><div id="clash"></div>')+
       sec('租借人 <span>點常客，或直接輸入</span>','<div class="chips" id="regs"></div><input class="fld" id="who" placeholder="新客人名字" autocomplete="off" style="margin-top:10px">')+
       sec('付款','<div class="chips" id="pays"></div>',1);
-    $('#date').value=B.date;$('#start').value=B.start;
+    $('#date').value=B.date;
     $('#date').onchange=e=>{if(e.target.value){B.date=e.target.value;draw()}};
-    $('#start').onchange=e=>{if(e.target.value){B.start=e.target.value;draw()}};
+    bindTsel('start',v=>{B.start=v;if(mins(B.start)+B.dur*60>1440)B.dur=Math.max(5,1440-mins(B.start))/60;draw()});
+    bindTsel('end',v=>{const d=(mins(v)-mins(B.start))/60;if(d>0){B.dur=d;$('#err').textContent=''}else $('#err').textContent='結束時間要晚於開始時間';draw()});
     $('#who').oninput=e=>{B.who=e.target.value.trim();draw()};
     $('#go').textContent='送出預約';
   }
@@ -381,14 +394,16 @@ function draw(){
     const regs=B.room?(BOOT.regulars[B.room.site]||[]):[].concat(...Object.values(BOOT.regulars)).slice(0,8);
     chips($('#regs'),regs,B.who,w=>{B.who=w;$('#who').value=''});
     chips($('#pays'),payOpts(),B.pay,p=>B.pay=p);
-    const end=hm(sm+B.dur*60);B._end=end;$('#endTxt').textContent=B.start+' – '+end;
+    const end=hm(sm+Math.round(B.dur*60));B._end=end;
+    const dm=Math.round(B.dur*60);$('#endTxt').textContent=B.start+' – '+end+'（'+(dm>=60?Math.floor(dm/60)+' 小時':'')+(dm%60?' '+dm%60+' 分':'')+'）';
+    setTsel('end',end);
     let c=null;
     if(B.room){const k=B.room.site+'|'+B.date;if(!DAY[k])loadDay(B.room.site,B.date);
       if(Array.isArray(DAY[k]))c=DAY[k].find(b=>b.block!==false&&(b.room===B.room.room||b.room==='全館')&&mins(b.s)<sm+B.dur*60&&sm<mins(b.e));}
     $('#clash').innerHTML=c?'<div class="warn">這段時間'+esc(c.room)+'已有「'+esc(c.who)+'」'+c.s+'–'+c.e+'，請換時間或教室</div>':'';
     if(!B.room){$('#sumT').textContent='請選教室和時間';$('#sumA').textContent='';go.disabled=true;return}
     const C=BOOT.acc[B.room.site+'|'+B.room.room+'|'+B.who]||0,f=B.who?free(C,B.dur,B.room.every):0;
-    B._amt=B.room.rate*(B.dur-f);B._free=f;
+    B._amt=Math.round(B.room.rate*(B.dur-f));B._free=f;
     $('#sumT').innerHTML='<b>'+esc(B.room.site+' '+B.room.room)+'</b><br>'+md(B.date)+'（'+wk(B.date)+'）'+B.start+'–'+end+(B.who?'・'+esc(B.who):'')+(f?'<span class="gift">含贈送 '+f+' 小時（累計滿 '+B.room.every+' 送 1）</span>':'');
     if(B.date<BOOT.today)$('#sumT').innerHTML='<span class="tag t-grey" style="margin:0 6px 0 0">補登</span>'+$('#sumT').innerHTML;
     go.textContent=B.date<BOOT.today?'送出補登':'送出預約';
