@@ -246,7 +246,7 @@ function build(){
       sec('租多久 <span id="endTxt"></span>','<div class="chips" id="durs"></div><div id="clash"></div>')+
       sec('租借人 <span>點常客，或直接輸入</span>','<div class="chips" id="regs"></div><input class="fld" id="who" placeholder="新客人名字" autocomplete="off" style="margin-top:10px">')+
       sec('付款','<div class="chips" id="pays"></div>',1);
-    $('#date').value=B.date;$('#date').min=BOOT.today;$('#start').value=B.start;
+    $('#date').value=B.date;$('#start').value=B.start;
     $('#date').onchange=e=>{if(e.target.value){B.date=e.target.value;draw()}};
     $('#start').onchange=e=>{if(e.target.value){B.start=e.target.value;draw()}};
     $('#who').oninput=e=>{B.who=e.target.value.trim();draw()};
@@ -323,7 +323,7 @@ function draw(){
       return h;
     };
     $('#dlist').innerHTML=(CAL.msg?'<div class="msg">'+esc(CAL.msg)+'</div>':'')+(di.length?di.map(row).join(''):(data==='loading'||!data?'':'<div class="empty">這天沒有預約</div>'))+
-      '<div class="row2b" style="margin-top:12px">'+(CAL.day>=BOOT.today?'<button class="again" type="button" id="bookDay" style="margin:0">預約這天</button>':'<span></span>')+
+      '<div class="row2b" style="margin-top:12px">'+'<button class="again" type="button" id="bookDay" style="margin:0">'+(CAL.day<BOOT.today?'補登這天':'預約這天')+'</button>'+
       '<button class="again" type="button" id="evDay" style="margin:0;border-color:#e0a21b;color:#b07a0c">📌 記事件</button></div>';
     $('#dlist').querySelectorAll('[data-o]').forEach(el=>el.onclick=()=>{CAL.open=CAL.open===el.dataset.o?'':el.dataset.o;CAL.confirm=false;CAL.msg='';draw()});
     if($('#cx'))$('#cx').onclick=()=>{CAL.confirm=true;draw()};
@@ -373,7 +373,7 @@ function draw(){
     const sites=BOOT.sites;
     $('#rooms').innerHTML=sites.map(s=>'<div class="site">'+esc(s)+'</div><div class="chips" data-s="'+esc(s)+'"></div>').join('');
     sites.forEach(s=>chips(document.querySelector('[data-s="'+s+'"]'),BOOT.rooms.filter(r=>r.site===s),B.room,r=>B.room=r,r=>esc(r.room)+'<small>'+money(r.rate)+'/時</small>'));
-    const dl=[[BOOT.today,'今天'],[addD(1),'明天'],[addD(2),'後天']];
+    const dl=[[addD(-1),'昨天'],[BOOT.today,'今天'],[addD(1),'明天'],[addD(2),'後天']];
     $('#days').innerHTML=dl.map(([d,t])=>'<button type="button" class="chip tall'+(B.date===d?' on':'')+'" data-d="'+d+'">'+t+'<small>'+md(d)+'（'+wk(d)+'）</small></button>').join('');
     $('#days').querySelectorAll('button').forEach(b=>b.onclick=()=>{B.date=b.dataset.d;$('#date').value=B.date;draw()});
     const sm=mins(B.start);
@@ -390,6 +390,8 @@ function draw(){
     const C=BOOT.acc[B.room.site+'|'+B.room.room+'|'+B.who]||0,f=B.who?free(C,B.dur,B.room.every):0;
     B._amt=B.room.rate*(B.dur-f);B._free=f;
     $('#sumT').innerHTML='<b>'+esc(B.room.site+' '+B.room.room)+'</b><br>'+md(B.date)+'（'+wk(B.date)+'）'+B.start+'–'+end+(B.who?'・'+esc(B.who):'')+(f?'<span class="gift">含贈送 '+f+' 小時（累計滿 '+B.room.every+' 送 1）</span>':'');
+    if(B.date<BOOT.today)$('#sumT').innerHTML='<span class="tag t-grey" style="margin:0 6px 0 0">補登</span>'+$('#sumT').innerHTML;
+    go.textContent=B.date<BOOT.today?'送出補登':'送出預約';
     $('#sumA').textContent=money(B._amt);go.disabled=!!c;
   }
   if(view==='income'){
