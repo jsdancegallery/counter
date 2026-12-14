@@ -479,8 +479,8 @@ function rentalForm(r) {
   var body = '<div class="f"><label>類型</label>' + pills('type', ['外租', '內部使用', '保留'], type) + '</div>' +
     '<div class="f"><label>場地</label>' + pills('room', rooms.map(function (x) { return x['場地']; }), room) + '</div>' +
     '<div class="f"><label>日期</label><input type="date" id="rDate" value="' + (r['日期'] || S.date || S.boot.today) + '"></div>' +
-    '<div class="f2"><div class="f"><label>開始</label><input type="time" step="900" id="rS" value="' + (r['開始'] || '14:00') + '"></div>' +
-    '<div class="f"><label>結束</label><input type="time" step="900" id="rE" value="' + (r['結束'] || '16:00') + '"></div></div>' +
+    '<div class="f2"><div class="f"><label>開始</label><input type="time" step="300" id="rS" value="' + (r['開始'] || '14:00') + '"></div>' +
+    '<div class="f"><label>結束</label><input type="time" step="300" id="rE" value="' + (r['結束'] || '16:00') + '"></div></div>' +
     '<div class="f"><label id="rWhoL">租借人</label><input id="rWho" value="' + esc(r['租借人']) + '" placeholder="姓名／團體"></div>' +
     '<div class="ext"><div class="f"><label>聯絡方式</label><input id="rTel" value="' + esc(r['聯絡方式']) + '" placeholder="電話或 LINE"></div>' +
     '<div class="f"><label>金額 <span id="rCalc" style="font-weight:500;color:var(--ink3)"></span></label><input id="rAmt" inputmode="numeric" value="' + (r['金額'] != null ? r['金額'] : '') + '"></div>' +
