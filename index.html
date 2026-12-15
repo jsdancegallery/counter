@@ -313,8 +313,8 @@ function draw(){
     const k=CAL.site+'|'+CAL.month,data=MON[k];
     if(!data)loadMon();
     const list=Array.isArray(data)?data:[];
-    const first=new Date(CAL.month+'-01T00:00'),days=new Date(first.getFullYear(),first.getMonth()+1,0).getDate(),lead=first.getDay();
-    let h='日一二三四五六'.split('').map(w=>'<div class="w">'+w+'</div>').join('');
+    const first=new Date(CAL.month+'-01T00:00'),days=new Date(first.getFullYear(),first.getMonth()+1,0).getDate(),lead=(first.getDay()+6)%7;
+    let h='一二三四五六日'.split('').map(w=>'<div class="w">'+w+'</div>').join('');
     for(let i=0;i<lead;i++)h+='<div class="d out"></div>';
     for(let d=1;d<=days;d++){
       const ds=CAL.month+'-'+pad(d),items=list.filter(r=>r.date===ds);
