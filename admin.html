@@ -769,6 +769,16 @@ function vReport() {
         '<div style="display:flex;gap:6px;justify-content:flex-end;margin-top:4px"><button class="btn sm ghost" data-stmt="' + i + '">對帳單</button>' +
         (m['未結'] > 0 ? '<button class="btn sm acc" data-settle="' + i + '">結清</button>' : '') + '</div></div></div>';
     }).join('') : '<div class="empty">這個月沒有月結的租借</div>';
+    var pay = r['應付月結'] || [], payOpen = pay.reduce(function (t, x) { return t + x['未付']; }, 0);
+    if (pay.length) {
+      html += '</div><h2>應付月結 <span style="font-size:12px;color:var(--ink3);font-weight:500">付給外部場地</span>' + (payOpen ? ' <span class="tag t-bad">未付 ' + money(payOpen) + '</span>' : '') + '</h2><div class="card">';
+      html += pay.map(function (m, i) {
+        return '<div class="row"><div class="main"><div class="t">' + esc(m['場地']) + '</div><div class="s">' + m['次數'] + ' 次・' + m['時數'] + ' 小時・應付 ' + money(m['應付']) + '</div></div>' +
+          '<div style="text-align:right"><div class="amt">' + (m['未付'] > 0 ? money(m['未付']) : '<span class="tag t-ok">已付清</span>') + '</div>' +
+          '<div style="display:flex;gap:6px;justify-content:flex-end;margin-top:4px"><button class="btn sm ghost" data-pstmt="' + i + '">對帳單</button>' +
+          (m['未付'] > 0 ? '<button class="btn sm acc" data-psettle="' + i + '">付清</button>' : '') + '</div></div></div>';
+      }).join('');
+    }
     html += '</div><button class="btn block" id="xlsBtn" style="margin-top:18px">⬇ 匯出 ' + monthLabel(S.month) + ' Excel 報表</button>' +
       (S.boot.user['角色'] === '管理員' ? '<label class="btn ghost block" style="margin-top:10px">⬆ 匯入點數購買 Excel<input type="file" id="planFile" accept=".xlsx,.xls,.csv" class="hide"></label>' : '') + '<div class="hint">完整明細都在 Google 試算表的「收入」「支出」「租借」分頁</div>';
     el.innerHTML = html;
@@ -776,6 +786,8 @@ function vReport() {
     $('#mNext').onclick = function () { S.month = addMonth(S.month, 1); refresh(); };
     $$('[data-settle]', el).forEach(function (b) { b.onclick = function () { settleForm(r['月結'][+b.dataset.settle]); }; });
     $$('[data-stmt]', el).forEach(function (b) { b.onclick = function () { statement(r['月結'][+b.dataset.stmt]); }; });
+    $$('[data-pstmt]', el).forEach(function (b) { b.onclick = function () { payStatement(pay[+b.dataset.pstmt]); }; });
+    $$('[data-psettle]', el).forEach(function (b) { b.onclick = function () { paySettleForm(pay[+b.dataset.psettle]); }; });
     if ($('#planFile')) $('#planFile').onchange = function () { var f = this.files[0]; this.value = ''; if (f) importPlansFile(f); };
     $('#xlsBtn').onclick = function () {
       if (S.boot.sites.length < 2) return exportXls(S.site);
@@ -841,6 +853,7 @@ function exportXls(site) {
       A.push([]); A.push(['場地', '外租次數', '外租時數', '贈送時數', '內部時數', '應收', '已收']);
       r['場地'].forEach(function (x) { A.push([x['場地'], x['外租次數'], x['外租時數'], x['贈送時數'] || 0, x['內部時數'], x['應收'], x['已收']]); });
       if (r['月結'].length) { A.push([]); A.push(['月結租借人', '次數', '時數', '應收', '已收', '未結']); r['月結'].forEach(function (m) { A.push([m['租借人'], m['次數'], m['時數'], m['應收'], m['已收'], m['未結']]); }); }
+      if ((r['應付月結'] || []).length) { A.push([]); A.push(['應付月結場地', '次數', '時數', '應付', '未付']); r['應付月結'].forEach(function (m) { A.push([m['場地'], m['次數'], m['時數'], m['應付'], m['未付']]); }); }
       A.push([]); A.push([]);
     });
     var ws = X.utils.aoa_to_sheet(A); ws['!cols'] = [{ wch: 16 }, { wch: 12 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 10 }];
@@ -940,6 +953,47 @@ function planPreview(rows) {
     };
   }
   openSheet('匯入點數購買', body(), mount);
+}
+function payStatement(m) {
+  call('payableStatement', S.site, S.month, m['場地']).then(function (st) {
+    var rows = st.rows;
+    var body = '<div class="card pad" style="margin-bottom:12px"><b>' + esc(st.room) + '</b><div style="font-size:13px;color:var(--ink2)">' + monthLabel(st.month) + '・' + esc(st.site) + '・應付給場地</div>' +
+      '<div style="display:flex;gap:18px;margin-top:8px;font-size:14px"><span>共 <b class="num">' + rows.length + '</b> 次</span><span><b class="num">' + st['時數'] + '</b> 小時</span><span>應付 <b class="num">' + money(st['應付']) + '</b></span></div>' +
+      (st['未付'] > 0 ? '<div style="margin-top:4px;font-size:14px;color:var(--bad);font-weight:700">未付 ' + money(st['未付']) + '</div>' : '<div style="margin-top:4px"><span class="tag t-ok">已付清</span></div>') + '</div>' +
+      '<div class="card" style="margin-bottom:14px">' + rows.map(function (r) {
+        return '<div class="row"><span class="bar" style="background:' + roomColor(r['場地']) + '"></span><div class="main"><div class="t num">' + md(r['日期']) + '（' + wk(r['日期']) + '）' + r['開始'] + '–' + r['結束'] + '</div>' +
+          '<div class="s">' + r['時數'] + ' 小時' + (r['用途'] ? '・' + esc(r['用途']) : '') + '</div></div><div class="amt">' + money(r['金額']) + '</div>' + (r['已付'] ? '<span class="tag t-ok">已付</span>' : '') + '</div>';
+      }).join('') + '<div class="row" style="background:#f7f2ea"><div class="main"><div class="t">合計 ' + rows.length + ' 次・' + st['時數'] + ' 小時</div></div><div class="amt">' + money(st['應付']) + '</div></div></div>' +
+      '<textarea id="stTxt" readonly style="position:absolute;left:-9999px"></textarea>' +
+      '<div class="acts"><button class="btn ghost" id="stCopy">複製明細</button>' + (st['未付'] > 0 ? '<button class="btn acc" id="stSettle">付清</button>' : '') + '</div>' +
+      '<div class="hint">可以複製明細貼給場地方核對時數</div>';
+    var txt = '【' + st.room + ' 場地使用明細】' + monthLabel(st.month) + '\n\n' +
+      rows.map(function (r) { return md(r['日期']) + '(' + wk(r['日期']) + ') ' + r['開始'] + '-' + r['結束'] + ' ' + r['時數'] + 'h ' + money(r['金額']); }).join('\n') +
+      '\n\n共 ' + rows.length + ' 次・' + st['時數'] + ' 小時\n合計 ' + money(st['應付']);
+    openSheet('應付月結對帳單', body, function () {
+      $('#stCopy').onclick = function () {
+        var ta = $('#stTxt'); ta.value = txt;
+        var ok = function () { toast('已複製，可以貼到 LINE'); };
+        try { navigator.clipboard.writeText(txt).then(ok, function () { ta.select(); document.execCommand('copy'); ok(); }); }
+        catch (e) { ta.select(); try { document.execCommand('copy'); ok(); } catch (e2) { toast('無法複製', true); } }
+      };
+      if ($('#stSettle')) $('#stSettle').onclick = function () { paySettleForm(m); };
+    });
+  }).catch(oops);
+}
+function paySettleForm(m) {
+  var body = '<div class="card pad" style="margin-bottom:14px"><b>' + esc(m['場地']) + '</b><div style="font-size:13px;color:var(--ink2)">' + monthLabel(S.month) + '・' + esc(S.site) + '・' + m['次數'] + ' 次 ' + m['時數'] + ' 小時</div>' +
+    '<div style="font-size:24px;font-weight:800;margin-top:6px" class="num">' + money(m['未付']) + '</div></div>' +
+    '<div class="f"><label>付款方式</label>' + pills('pm', S.boot['付款方式'], '匯款') + '</div>' +
+    '<div class="f"><label>付款日期</label><input type="date" id="sDate" value="' + S.boot.today + '"></div>' +
+    '<button class="btn acc block" id="sSave">確認付清</button>';
+  openSheet('應付月結付清', body, function (sh) {
+    bindPills(sh);
+    $('#sSave').onclick = function () {
+      busy(this, call('settlePayable', S.site, S.month, m['場地'], { '付款方式': pillVal(sh, 'pm'), '日期': $('#sDate').value }))
+        .then(function (x) { closeSheet(); toast('已付清 ' + x.count + ' 筆，共 ' + money(x.total)); refresh(); }).catch(oops);
+    };
+  });
 }
 function settleForm(m) {
   var body = '<div class="card pad" style="margin-bottom:14px"><b>' + esc(m['租借人']) + '</b><div style="font-size:13px;color:var(--ink2)">' + monthLabel(S.month) + '・' + esc(S.site) + '・' + m['次數'] + ' 次 ' + m['時數'] + ' 小時</div>' +
