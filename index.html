@@ -124,6 +124,8 @@ form{padding:6px 16px 0;flex:1}
 .note b{color:var(--ink)}
 .again{margin-top:12px;width:100%;height:48px;border-radius:12px;border:1.5px solid var(--g);background:var(--card);color:var(--gd);font-weight:700;font-size:16px}
 @media (prefers-reduced-motion:no-preference){.chat .msg.new{animation:pop .35s ease-out}@keyframes pop{from{transform:translateY(10px);opacity:0}}}
+.editbar{display:flex;align-items:center;gap:8px;background:#fff6e0;border:1px solid #f0d48a;color:#7a5a00;border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14px;font-weight:600}
+.editbar button{margin-left:auto;flex:none;border:1px solid #d9b65a;background:#fff;color:#7a5a00;border-radius:999px;padding:5px 12px;font-size:13px}
 </style>
 </head>
 <body>
@@ -151,7 +153,7 @@ function free(C,h,N){if(!(N>0))return 0;const c=N+1,e=C+h;let f=0;for(let n=Math
 let PROMO={},FLASH='',TOKEN='',BOOT=null,view='book',DAY={},MON={},RECS={};
 const EV={site:'',date:'',room:'全館',allDay:true,start:'09:00',end:'12:00',title:'',block:true,note:''};
 const CAL={site:'',month:'',day:'',open:'',confirm:false,msg:''},LOG={site:'',month:'',kind:'全部',q:''};
-const B={room:null,date:'',start:'14:00',dur:2,who:'',pay:'未付'};
+const B={room:null,date:'',start:'14:00',dur:2,who:'',pay:'未付',edit:null};
 const I={site:'',cat:'',amt:'',method:'',desc:'',payer:'',collect:null,cmethod:''};
 const E={site:'',cat:'',item:'',amt:'',method:'',photo:null,prev:'',note:''};
 
@@ -253,7 +255,7 @@ function build(){
     $('#go').textContent='記錄事件';draw();window.scrollTo(0,0);return;
   }
   if(view==='book'){
-    f.innerHTML=sec('教室','<div id="rooms"></div>')+
+    f.innerHTML=(B.edit?'<div class="editbar">✏️ 正在修改：'+esc(B.edit.label)+'<button type="button" id="edX">放棄修改</button></div>':'')+sec('教室','<div id="rooms"></div>')+
       sec('日期','<div class="chips" id="days"></div><div class="row2"><input class="fld" type="date" id="date" aria-label="日期"><div></div></div>')+
       sec('時間 <span id="endTxt"></span>','<div class="row2"><div><div class="tl">開始</div>'+tsel('start',B.start)+'</div><div><div class="tl">結束</div>'+tsel('end',hm(Math.min(mins(B.start)+B.dur*60,1435)))+'</div></div><div class="tl" style="margin-top:12px">或直接點租多久</div><div class="chips" id="durs"></div><div id="clash"></div>')+
       sec('<span id="whoL">租借人</span> <span id="whoH">點常客，或直接輸入</span>','<div class="chips" id="regs"></div><input class="fld" id="who" placeholder="新客人名字" autocomplete="off" style="margin-top:10px">')+
@@ -263,7 +265,8 @@ function build(){
     bindTsel('start',v=>{B.start=v;if(mins(B.start)+B.dur*60>1440)B.dur=Math.max(5,1440-mins(B.start))/60;draw()});
     bindTsel('end',v=>{const d=(mins(v)-mins(B.start))/60;if(d>0){B.dur=d;$('#err').textContent=''}else $('#err').textContent='結束時間要晚於開始時間';draw()});
     $('#who').oninput=e=>{B.who=e.target.value.trim();draw()};
-    $('#go').textContent='送出預約';
+    $('#go').textContent=B.edit?'儲存修改':'送出預約';
+    if($('#edX'))$('#edX').onclick=()=>{endEdit();CAL.msg='';location.hash='#cal'};
   }
   if(view==='income'){
     f.innerHTML=sec('據點','<div class="chips" id="site"></div>')+
@@ -332,7 +335,7 @@ function draw(){
         (ev?'<span class="tag '+(r.block?'t-bad':'t-grey')+'">'+(r.block?'停用':'記錄')+'</span>':r.type==='外租'?payTag(r.pay):'')+'</div>';
       if(open)h+='<div class="act"><small>'+(r.note&&r.note.indexOf('LINE')<0&&r.note!=='櫃台小幫手'?esc(r.note)+'・':'')+esc(r.by)+' 登記</small>'+
         (CAL.confirm?'<button type="button" class="sm redf" id="cxYes">確定取消</button><button type="button" class="sm" id="cxNo">返回</button>'+(r.paid?'<small>已收 '+money(r.paid)+'，取消後退款要另外處理</small>':'')
-          :'<button type="button" class="sm red" id="cx">取消這筆'+(ev?'事件':'預約')+'</button>')+'</div>';
+          :(ev?'':'<button type="button" class="sm" id="ed">✏️ 修改</button>')+'<button type="button" class="sm red" id="cx">取消這筆'+(ev?'事件':'預約')+'</button>')+'</div>';
       return h;
     };
     $('#dlist').innerHTML=(CAL.msg?'<div class="msg">'+esc(CAL.msg)+'</div>':'')+(di.length?di.map(row).join(''):(data==='loading'||!data?'':'<div class="empty">這天沒有預約</div>'))+
@@ -340,6 +343,13 @@ function draw(){
       '<button class="again" type="button" id="evDay" style="margin:0;border-color:#e0a21b;color:#b07a0c">📌 記事件</button></div>';
     $('#dlist').querySelectorAll('[data-o]').forEach(el=>el.onclick=()=>{CAL.open=CAL.open===el.dataset.o?'':el.dataset.o;CAL.confirm=false;CAL.msg='';draw()});
     if($('#cx'))$('#cx').onclick=()=>{CAL.confirm=true;draw()};
+    if($('#ed'))$('#ed').onclick=()=>{
+      const r=list.find(x=>x.id===CAL.open),room=r&&BOOT.rooms.find(x=>x.site===CAL.site&&x.room===r.room);
+      if(!room){$('#err').textContent='這間教室已停用，請到後台修改';return}
+      Object.assign(B,{room,date:r.date,start:r.s,dur:(mins(r.e)-mins(r.s))/60,who:r.who,pay:'不變',extPay:room.ext?'不變':'',
+        edit:{id:r.id,paid:r.paid||0,label:md(r.date)+' '+r.s+'–'+r.e+' '+r.room+'｜'+r.who}});
+      location.hash='#book';
+    };
     if($('#cxNo'))$('#cxNo').onclick=()=>{CAL.confirm=false;draw()};
     if($('#cxYes'))$('#cxYes').onclick=async()=>{
       $('#cxYes').disabled=true;$('#cxYes').textContent='取消中…';
@@ -398,27 +408,29 @@ function draw(){
     $('#payL').textContent=ext?'怎麼付給場地（會自動記一筆場地租金支出）':'付款';
     const regs=ext?[]:B.room?(BOOT.regulars[B.room.site]||[]):[].concat(...Object.values(BOOT.regulars)).slice(0,8);
     chips($('#regs'),regs,B.who,w=>{B.who=w;$('#who').value=''});
-    if(ext){B.extPay=B.extPay||BOOT.methods[0];chips($('#pays'),BOOT.methods.concat(['月結']),B.extPay,p=>B.extPay=p)}
-    else chips($('#pays'),payOpts(),B.pay,p=>B.pay=p);
+    const keep=B.edit?['不變']:[];
+    if(ext){B.extPay=B.extPay||(B.edit?'不變':BOOT.methods[0]);chips($('#pays'),keep.concat(BOOT.methods,['月結']),B.extPay,p=>B.extPay=p)}
+    else chips($('#pays'),keep.concat(payOpts()),B.pay,p=>B.pay=p);
     const end=hm(sm+Math.round(B.dur*60));B._end=end;
     const dm=Math.round(B.dur*60);$('#endTxt').textContent=B.start+' – '+end+'（'+(dm>=60?Math.floor(dm/60)+' 小時':'')+(dm%60?' '+dm%60+' 分':'')+'）';
     setTsel('end',end);
     let c=null;
     if(B.room){const k=B.room.site+'|'+B.date;if(!DAY[k])loadDay(B.room.site,B.date);
-      if(Array.isArray(DAY[k]))c=DAY[k].find(b=>b.block!==false&&(b.room===B.room.room||b.room==='全館')&&mins(b.s)<sm+B.dur*60&&sm<mins(b.e));}
+      if(Array.isArray(DAY[k]))c=DAY[k].find(b=>!(B.edit&&b.id===B.edit.id)&&b.block!==false&&(b.room===B.room.room||b.room==='全館')&&mins(b.s)<sm+B.dur*60&&sm<mins(b.e));}
     $('#clash').innerHTML=c?'<div class="warn">這段時間'+esc(c.room)+'已有「'+esc(c.who)+'」'+c.s+'–'+c.e+'，請換時間或教室</div>':'';
     if(!B.room){$('#sumT').textContent='請選教室和時間';$('#sumA').textContent='';go.disabled=true;return}
     /* 贈送要看本月累計和之前的預約，交給後端算（0.4 秒後才問，避免一直打） */
-    const pk=[B.room.site,B.room.room,B.date,B.start,end,B.who].join('|');
+    const pk=[B.room.site,B.room.room,B.date,B.start,end,B.who,B.edit?B.edit.id:''].join('|');
     let P=B.room.every>0&&B.who?PROMO[pk]:null;
-    if(B.room.every>0&&B.who&&!P){clearTimeout(B._pt);B._pt=setTimeout(async()=>{try{PROMO[pk]=await api('promo',{site:B.room.site,room:B.room.room,date:B.date,start:B.start,end:end,who:B.who});if(view==='book')draw()}catch(e){}},400)}
+    if(B.room.every>0&&B.who&&!P){clearTimeout(B._pt);B._pt=setTimeout(async()=>{try{PROMO[pk]=await api('promo',{id:B.edit?B.edit.id:'',site:B.room.site,room:B.room.room,date:B.date,start:B.start,end:end,who:B.who});if(view==='book')draw()}catch(e){}},400)}
     const f=P?P['贈送']:0;
     B._amt=P?P['金額']:Math.round(B.room.rate*B.dur);B._free=f;
     $('#sumT').innerHTML='<b>'+esc(B.room.site+' '+B.room.room)+'</b><br>'+md(B.date)+'（'+wk(B.date)+'）'+B.start+'–'+end+(B.who?'・'+esc(B.who):'')+(f?'<span class="gift">🎁 使用贈送 '+f+' 小時</span>':'')+(P?'<span style="display:block;font-size:12.5px">本月已付費 '+P['本月累計']+' 小時'+(P['可用贈送']&&!f?'・有 '+P['可用贈送']+' 小時贈送':'')+(P['贈送過期']?'・上次的贈送已過期':'')+(P['下次贈送']?'・<b>下次可用贈送 '+P['下次贈送']+' 小時（'+(+P['贈送期限'].slice(5))+' 月底前）</b>':'・再租 '+P['再租']+' 小時，下次送 1 小時')+'</span>':'');
     if(B.date<BOOT.today)$('#sumT').innerHTML='<span class="tag t-grey" style="margin:0 6px 0 0">補登</span>'+$('#sumT').innerHTML;
-    go.textContent=B.date<BOOT.today?'送出補登':'送出預約';
+    go.textContent=B.edit?'儲存修改':B.date<BOOT.today?'送出補登':'送出預約';
+    if(B.edit&&B.edit.paid&&!ext)$('#sumT').innerHTML+='<span style="display:block;font-size:12.5px">已收 '+money(B.edit.paid)+'</span>';
     $('#sumA').textContent=money(B._amt);go.disabled=!!c;
-    if(ext){$('#sumA').textContent='-'+money(Math.round(B.room.rate*B.dur));$('#sumT').innerHTML+='<span style="display:block;font-size:12.5px">'+(B.extPay==='月結'?'月結・月底在後台一次付清':'付給場地・'+esc(B.extPay))+'・記成場地租金支出</span>'}
+    if(ext){$('#sumA').textContent='-'+money(Math.round(B.room.rate*B.dur));$('#sumT').innerHTML+='<span style="display:block;font-size:12.5px">'+(B.extPay==='不變'?'付款方式不變':B.extPay==='月結'?'月結・月底在後台一次付清':'付給場地・'+esc(B.extPay))+'・記成場地租金支出</span>'}
   }
   if(view==='income'){
     chips($('#site'),BOOT.sites,I.site,s=>{I.site=s;I.collect=null});
@@ -443,6 +455,7 @@ function draw(){
   }
 }
 
+function endEdit(){B.edit=null;B.pay='未付';B.extPay='';B.who='';B.room=null}
 async function submit(){
   const err=$('#err'),go=$('#go');err.textContent='';
   let call;
@@ -454,7 +467,9 @@ async function submit(){
   if(view==='book'){
     if(!B.room)return err.textContent='請先選教室';
     if(!B.who){err.textContent=B.room.ext?'請填用途或課程':'請填租借人';return $('#who').focus()}
-    call=()=>api('book',{site:B.room.site,room:B.room.room,date:B.date,start:B.start,end:B._end,who:B.who,pay:B.room.ext?'未付':B.pay,extPay:B.room.ext?B.extPay:''});
+    const body={site:B.room.site,room:B.room.room,date:B.date,start:B.start,end:B._end,who:B.who,pay:B.room.ext?'不變':B.pay,extPay:B.room.ext?B.extPay:''};
+    if(B.edit){const id=B.edit.id;call=()=>api('edit',id,body)}
+    else call=()=>api('book',{site:B.room.site,room:B.room.room,date:B.date,start:B.start,end:B._end,who:B.who,pay:B.room.ext?'未付':B.pay,extPay:B.room.ext?B.extPay:''});
   }
   if(view==='income'){
     const open=BOOT.unpaid.find(u=>u.id===I.collect);
@@ -470,16 +485,18 @@ async function submit(){
   go.disabled=true;go.textContent='送出中…';
   try{
     const r=await call();
+    const wasEdit=view==='book'&&B.edit;
+    if(wasEdit){CAL.site=B.room.site;CAL.day=B.date;CAL.month=B.date.slice(0,7);MON={};DAY={};endEdit()}
     if(view==='book'){B.who='';B.room=null}
     if(view==='income'){I.amt='';I.desc='';I.payer='';I.collect=null}
     if(view==='expense'){E.item='';E.amt='';E.note='';E.photo=null;E.prev=''}
     if(view==='event'){EV.title='';EV.note='';CAL.day=EV.date;CAL.month=EV.date.slice(0,7);CAL.site=EV.site}
-    const back=view==='event'?'cal':view;
+    const back=view==='event'||wasEdit?'cal':view;
     /* 完成後直接回到原本的分頁，最上方顯示綠色的完成訊息 */
-    if(back==='cal')CAL.msg='✅ 已記錄\n'+r.text.replace(/（[^）]*）/,'');else FLASH=r.text;
+    if(back==='cal')CAL.msg=(wasEdit?'':'✅ 已記錄\n')+r.text.replace(/（[^）]*）/,'');else FLASH=r.text;
     if(location.hash!=='#'+back)history.replaceState(null,'','#'+back);
     view=back;await reboot();
-  }catch(e){err.textContent=e.message;draw();go.textContent=view==='book'?'送出預約':view==='income'?'記錄收入':'記錄支出'}
+  }catch(e){err.textContent=e.message;draw();go.textContent=view==='book'?(B.edit?'儲存修改':'送出預約'):view==='income'?'記錄收入':'記錄支出'}
 }
 
 function route(){const h=(location.hash||'#book').slice(1);view=['book','cal','income','expense','log','event'].includes(h)?h:'book';if(view==='event'&&!EV.date&&BOOT){EV.date=BOOT.today;EV.site=BOOT.sites[0]}if(BOOT&&$('#f'))build()}
