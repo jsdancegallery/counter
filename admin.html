@@ -502,11 +502,11 @@ function rentalForm(r) {
       clearTimeout(tmr);
       if (!(rm['累計送'] > 0) || pillVal(sh, 'type') !== '外租' || !who) return;
       tmr = setTimeout(function () {
-        call('promoPreview', { 'ID': r.ID || '', '據點': S.site, '場地': rm['場地'], '開始': $('#rS').value, '結束': $('#rE').value, '類型': '外租', '租借人': who }).then(function (p) {
+        call('promoPreview', { 'ID': r.ID || '', '據點': S.site, '場地': rm['場地'], '日期': $('#rDate').value, '開始': $('#rS').value, '結束': $('#rE').value, '類型': '外租', '租借人': who }).then(function (p) {
           if (my !== seq) return;
-          var cyc = p['每滿'] + 1, pos = (p['累計'] + p['時數']) % cyc, next = pos < p['每滿'] ? Math.round((p['每滿'] - pos) * 100) / 100 : 0;
-          $('#rCalc').innerHTML = '（' + hrs + ' 小時 × ' + money(rm['時租']) + (p['贈送'] ? '，<b style="color:var(--ok)">🎁 含贈送 ' + p['贈送'] + ' 小時</b>' : '') + ' = ' + money(p['金額']) + '）' +
-            '<span style="display:block;font-weight:500">' + esc(who) + ' 在' + esc(rm['場地']) + '累計已租 ' + p['累計'] + ' 小時' + (next ? '，這次之後再租 ' + next + ' 小時就送 1 小時' : '') + '</span>';
+          $('#rCalc').innerHTML = '（' + hrs + ' 小時 × ' + money(rm['時租']) + (p['贈送'] ? '，<b style="color:var(--ok)">🎁 使用贈送 ' + p['贈送'] + ' 小時</b>' : '') + ' = ' + money(p['金額']) + '）' +
+            '<span style="display:block;font-weight:500">' + esc(who) + ' 本月在' + esc(rm['場地']) + '已付費 ' + p['本月累計'] + ' 小時' +
+            (p['可用贈送'] && !p['贈送'] ? '，有 ' + p['可用贈送'] + ' 小時贈送可用' : '') + (p['贈送過期'] ? '；上次的贈送已過期' : '') + (p['下次贈送'] ? '；<b>下次可用贈送 ' + p['下次贈送'] + ' 小時（' + (+p['贈送期限'].slice(5)) + ' 月底前）</b>' : '；這次之後再租 ' + p['再租'] + ' 小時，下次就送 1 小時') + '</span>';
           if (!touched) $('#rAmt').value = p['金額'];
         }).catch(function () { });
       }, 400);
@@ -516,6 +516,7 @@ function rentalForm(r) {
     typeUI(type); calc();
     $('#rS').onchange = function () { if (mins($('#rE').value) <= mins($('#rS').value)) $('#rE').value = hm(mins($('#rS').value) + 60); calc(); };
     $('#rE').onchange = calc;
+    $('#rDate').onchange = calc;
     $('#rAmt').oninput = function () { touched = true; };
     $('#rWho').oninput = calc;
     if (isNew) {
