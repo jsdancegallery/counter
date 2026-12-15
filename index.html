@@ -398,7 +398,7 @@ function draw(){
     $('#payL').textContent=ext?'怎麼付給場地（會自動記一筆場地租金支出）':'付款';
     const regs=ext?[]:B.room?(BOOT.regulars[B.room.site]||[]):[].concat(...Object.values(BOOT.regulars)).slice(0,8);
     chips($('#regs'),regs,B.who,w=>{B.who=w;$('#who').value=''});
-    if(ext){B.extPay=B.extPay||BOOT.methods[0];chips($('#pays'),BOOT.methods,B.extPay,p=>B.extPay=p)}
+    if(ext){B.extPay=B.extPay||BOOT.methods[0];chips($('#pays'),BOOT.methods.concat(['月結']),B.extPay,p=>B.extPay=p)}
     else chips($('#pays'),payOpts(),B.pay,p=>B.pay=p);
     const end=hm(sm+Math.round(B.dur*60));B._end=end;
     const dm=Math.round(B.dur*60);$('#endTxt').textContent=B.start+' – '+end+'（'+(dm>=60?Math.floor(dm/60)+' 小時':'')+(dm%60?' '+dm%60+' 分':'')+'）';
@@ -418,7 +418,7 @@ function draw(){
     if(B.date<BOOT.today)$('#sumT').innerHTML='<span class="tag t-grey" style="margin:0 6px 0 0">補登</span>'+$('#sumT').innerHTML;
     go.textContent=B.date<BOOT.today?'送出補登':'送出預約';
     $('#sumA').textContent=money(B._amt);go.disabled=!!c;
-    if(ext){$('#sumA').textContent='-'+money(Math.round(B.room.rate*B.dur));$('#sumT').innerHTML+='<span style="display:block;font-size:12.5px">付給場地・'+esc(B.extPay)+'・記成場地租金支出</span>'}
+    if(ext){$('#sumA').textContent='-'+money(Math.round(B.room.rate*B.dur));$('#sumT').innerHTML+='<span style="display:block;font-size:12.5px">'+(B.extPay==='月結'?'月結・月底在後台一次付清':'付給場地・'+esc(B.extPay))+'・記成場地租金支出</span>'}
   }
   if(view==='income'){
     chips($('#site'),BOOT.sites,I.site,s=>{I.site=s;I.collect=null});
