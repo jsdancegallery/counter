@@ -148,7 +148,7 @@ const wk=s=>'日一二三四五六'[new Date(s+'T00:00').getDay()];
 const md=s=>(+s.slice(5,7))+'/'+(+s.slice(8,10));
 function free(C,h,N){if(!(N>0))return 0;const c=N+1,e=C+h;let f=0;for(let n=Math.floor(C/c);n*c<e;n++){const a=n*c+N;f+=Math.max(0,Math.min(e,a+1)-Math.max(C,a))}return Math.round(f*100)/100}
 
-let FLASH='',TOKEN='',BOOT=null,view='book',DAY={},MON={},RECS={};
+let PROMO={},FLASH='',TOKEN='',BOOT=null,view='book',DAY={},MON={},RECS={};
 const EV={site:'',date:'',room:'全館',allDay:true,start:'09:00',end:'12:00',title:'',block:true,note:''};
 const CAL={site:'',month:'',day:'',open:'',confirm:false,msg:''},LOG={site:'',month:'',kind:'全部',q:''};
 const B={room:null,date:'',start:'14:00',dur:2,who:'',pay:'未付'};
@@ -178,7 +178,7 @@ async function start(){
 }
 async function reboot(){
   screen('<div class="load"><div class="spin"></div>載入中…</div>');
-  BOOT=await api('boot');DAY={};MON={};RECS={};
+  BOOT=await api('boot');DAY={};MON={};RECS={};PROMO={};
   const S=BOOT.sites[0];
   B.date=B.date||BOOT.today;
   I.site=I.site||S;I.cat=I.cat||BOOT.incCats[0];I.method=I.method||BOOT.methods[0];I.cmethod=I.cmethod||BOOT.methods[0];
@@ -402,9 +402,13 @@ function draw(){
       if(Array.isArray(DAY[k]))c=DAY[k].find(b=>b.block!==false&&(b.room===B.room.room||b.room==='全館')&&mins(b.s)<sm+B.dur*60&&sm<mins(b.e));}
     $('#clash').innerHTML=c?'<div class="warn">這段時間'+esc(c.room)+'已有「'+esc(c.who)+'」'+c.s+'–'+c.e+'，請換時間或教室</div>':'';
     if(!B.room){$('#sumT').textContent='請選教室和時間';$('#sumA').textContent='';go.disabled=true;return}
-    const C=BOOT.acc[B.room.site+'|'+B.room.room+'|'+B.who]||0,f=B.who?free(C,B.dur,B.room.every):0;
-    B._amt=Math.round(B.room.rate*(B.dur-f));B._free=f;
-    $('#sumT').innerHTML='<b>'+esc(B.room.site+' '+B.room.room)+'</b><br>'+md(B.date)+'（'+wk(B.date)+'）'+B.start+'–'+end+(B.who?'・'+esc(B.who):'')+(f?'<span class="gift">含贈送 '+f+' 小時（累計滿 '+B.room.every+' 送 1）</span>':'');
+    /* 贈送要看本月累計和之前的預約，交給後端算（0.4 秒後才問，避免一直打） */
+    const pk=[B.room.site,B.room.room,B.date,B.start,end,B.who].join('|');
+    let P=B.room.every>0&&B.who?PROMO[pk]:null;
+    if(B.room.every>0&&B.who&&!P){clearTimeout(B._pt);B._pt=setTimeout(async()=>{try{PROMO[pk]=await api('promo',{site:B.room.site,room:B.room.room,date:B.date,start:B.start,end:end,who:B.who});if(view==='book')draw()}catch(e){}},400)}
+    const f=P?P['贈送']:0;
+    B._amt=P?P['金額']:Math.round(B.room.rate*B.dur);B._free=f;
+    $('#sumT').innerHTML='<b>'+esc(B.room.site+' '+B.room.room)+'</b><br>'+md(B.date)+'（'+wk(B.date)+'）'+B.start+'–'+end+(B.who?'・'+esc(B.who):'')+(f?'<span class="gift">🎁 使用贈送 '+f+' 小時</span>':'')+(P?'<span style="display:block;font-size:12.5px">本月已付費 '+P['本月累計']+' 小時'+(P['可用贈送']&&!f?'・有 '+P['可用贈送']+' 小時贈送':'')+(P['贈送過期']?'・上次的贈送已過期':'')+(P['下次贈送']?'・<b>下次可用贈送 '+P['下次贈送']+' 小時（'+(+P['贈送期限'].slice(5))+' 月底前）</b>':'・再租 '+P['再租']+' 小時，下次送 1 小時')+'</span>':'');
     if(B.date<BOOT.today)$('#sumT').innerHTML='<span class="tag t-grey" style="margin:0 6px 0 0">補登</span>'+$('#sumT').innerHTML;
     go.textContent=B.date<BOOT.today?'送出補登':'送出預約';
     $('#sumA').textContent=money(B._amt);go.disabled=!!c;
